@@ -1,0 +1,344 @@
+{
+  "_": "LLM 층 (목업에선 손으로 씀). ASD-STE100 방식: 한 문장에 사실 하나, 주어와 동사를 씀, 한 낱말은 한 뜻. 문장마다 근거 줄(refs)과 대조할 주장(claims)",
+  "file": {
+    "title": {
+      "ko": "저장된 단계에서 사진 업로드를 다시 시작합니다",
+      "en": "Resumes a photo upload from the saved phase"
+    },
+    "result": {
+      "ko": "결과는 3가지입니다: `ANALYZING` 분석 중, `UPLOAD_FAILED` 업로드 실패, `RETRY_CANCEL` 취소 다시 시도",
+      "en": "There are 3 results: `ANALYZING`, `UPLOAD_FAILED`, `RETRY_CANCEL`",
+      "refs": [
+        [
+          39,
+          39
+        ]
+      ]
+    },
+    "points": [
+      {
+        "head": {
+          "ko": "사진 올리기",
+          "en": "Upload"
+        },
+        "ko": [
+          "사진을 한 번에 5장씩 올립니다.",
+          "사진 한 장이 실패하면 그 사진을 한 번 더 올립니다.",
+          "실패 원인이 403이면 새 URL을 받습니다.",
+          "실패 원인이 403이 아니면 같은 URL을 씁니다.",
+          "두 번째도 실패하면 작업 전체를 취소합니다."
+        ],
+        "en": [
+          "The file uploads 5 photos at a time.",
+          "If a photo fails, the file uploads that photo one more time.",
+          "If the cause is 403, the file gets a new URL.",
+          "If the cause is not 403, the file uses the same URL.",
+          "If the second upload fails, the file cancels the full job."
+        ],
+        "refs": [
+          [
+            85,
+            109
+          ],
+          [
+            111,
+            143
+          ]
+        ],
+        "claims": {
+          "fn": "uploadPhoto",
+          "exits": 4
+        }
+      },
+      {
+        "head": {
+          "ko": "취소가 실패하면",
+          "en": "If the cancel fails"
+        },
+        "ko": [
+          "404: 로컬 작업을 지웁니다. 결과는 `UPLOAD_FAILED`입니다.",
+          "409: 서버의 분석 상태를 조회합니다. 그 상태로 결과를 정합니다.",
+          "그 밖의 오류: 결과는 `RETRY_CANCEL`입니다."
+        ],
+        "en": [
+          "404: The file clears the local job. The result is `UPLOAD_FAILED`.",
+          "409: The file gets the analysis status from the server. That status sets the result.",
+          "Other errors: The result is `RETRY_CANCEL`."
+        ],
+        "refs": [
+          [
+            184,
+            203
+          ]
+        ],
+        "claims": {
+          "fn": "recoverCancelFailure",
+          "exits": 4
+        }
+      },
+      {
+        "head": {
+          "ko": "주의: 오류가 밖으로 나가는 길",
+          "en": "Caution: an error can leave this file"
+        },
+        "warn": true,
+        "ko": [
+          "`reissueUploadUrls` 또는 `appendEvent`가 실패하면 오류가 이 파일 밖으로 나갑니다.",
+          "오류는 `uploadPhoto`, `worker`, `Promise.all` 순서로 올라갑니다.",
+          "이때 `requestCancellation`은 실행되지 않습니다.",
+          "서버의 분석은 취소되지 않습니다.",
+          "작업은 PUTTING 단계에 남습니다.",
+          "다른 일꾼은 사진을 계속 올립니다."
+        ],
+        "en": [
+          "If `reissueUploadUrls` or `appendEvent` fails, the error leaves this file.",
+          "The error goes up through `uploadPhoto`, `worker`, then `Promise.all`.",
+          "`requestCancellation` does not run.",
+          "The server does not cancel the analysis.",
+          "The job stays in the PUTTING phase.",
+          "The other workers continue to upload photos."
+        ],
+        "refs": [
+          [
+            128,
+            128
+          ],
+          [
+            149,
+            149
+          ],
+          [
+            100,
+            100
+          ],
+          [
+            107,
+            107
+          ]
+        ],
+        "claims": {
+          "fn": "uploadPhoto",
+          "throws": true
+        }
+      }
+    ]
+  },
+  "key": [
+    "resumePhotoUpload",
+    "resumePutting",
+    "uploadPhoto",
+    "recoverCancelFailure"
+  ],
+  "funcs": {
+    "resumePhotoUpload": {
+      "ko": "저장된 단계에 맞는 함수를 실행합니다.",
+      "en": "Runs the function for the saved phase.",
+      "claims": {
+        "exits": 4
+      }
+    },
+    "resumePutting": {
+      "ko": "남은 사진을 올리고 분석을 시작합니다.",
+      "en": "Uploads the remaining photos and starts the analysis.",
+      "claims": {
+        "exits": 3
+      }
+    },
+    "uploadPhotos": {
+      "ko": "일꾼 5개로 사진을 동시에 올립니다.",
+      "en": "Uploads photos with 5 workers at the same time.",
+      "claims": {
+        "throws": true
+      }
+    },
+    "worker": {
+      "ko": "다음 사진을 하나씩 올립니다.",
+      "en": "Uploads the next photo, one at a time."
+    },
+    "uploadPhoto": {
+      "ko": "사진 한 장을 올립니다. 실패하면 한 번 더 올립니다.",
+      "en": "Uploads one photo. If it fails, uploads it one more time.",
+      "claims": {
+        "exits": 4,
+        "fx": [
+          "ext",
+          "file",
+          "http",
+          "mem"
+        ]
+      }
+    },
+    "recordUploaded": {
+      "ko": "올린 사진을 작업 기록에 씁니다.",
+      "en": "Writes the uploaded photo to the job log.",
+      "claims": {
+        "fx": [
+          "file"
+        ]
+      }
+    },
+    "reissuePhotoUrl": {
+      "ko": "이 사진의 새 URL을 받습니다.",
+      "en": "Gets a new URL for this photo."
+    },
+    "requestCancellation": {
+      "ko": "취소 요청을 기록하고 취소를 실행합니다.",
+      "en": "Records the cancel request and runs the cancel."
+    },
+    "cancelAndClear": {
+      "ko": "서버의 분석을 취소하고 로컬 작업을 지웁니다.",
+      "en": "Cancels the analysis on the server and clears the local job.",
+      "claims": {
+        "exits": 2
+      }
+    },
+    "recoverCancelFailure": {
+      "ko": "취소 오류의 종류로 결과를 정합니다.",
+      "en": "Sets the result from the type of cancel error."
+    },
+    "startAnalysis": {
+      "ko": "서버에 분석 시작을 요청합니다.",
+      "en": "Tells the server to start the analysis."
+    },
+    "resolveStartOutcome": {
+      "ko": "서버의 분석 상태로 결과를 정합니다.",
+      "en": "Sets the result from the analysis status on the server."
+    },
+    "findPendingPhotos": {
+      "ko": "아직 올리지 않은 사진과 URL을 찾습니다.",
+      "en": "Finds the photos that are not uploaded and their URLs.",
+      "claims": {
+        "fx": []
+      }
+    },
+    "allPhotos": {
+      "ko": "모든 그룹의 사진을 한 목록으로 만듭니다.",
+      "en": "Makes one list of the photos from all groups."
+    },
+    "analysisIdOf": {
+      "ko": "작업 상태에서 분석 ID를 읽습니다.",
+      "en": "Reads the analysis ID from the job state.",
+      "claims": {
+        "throws": true
+      }
+    }
+  },
+  "arms": {
+    "resumePhotoUpload:48": {
+      "ko": "올리던 중",
+      "en": "was uploading"
+    },
+    "resumePhotoUpload:50": {
+      "ko": "시작 요청하던 중",
+      "en": "was starting"
+    },
+    "resumePhotoUpload:52": {
+      "ko": "취소하던 중",
+      "en": "was canceling"
+    },
+    "resumePhotoUpload:54": {
+      "ko": "준비 중 (여기선 못 이어감)",
+      "en": "preparing (can't resume here)"
+    },
+    "resumePutting:68": {
+      "ko": "사진·URL 짝이 안 맞음",
+      "en": "photo/URL mismatch"
+    },
+    "resumePutting:76": {
+      "ko": "업로드 실패",
+      "en": "upload failed"
+    },
+    "worker:96": {
+      "ko": "누가 실패하기 전까지",
+      "en": "until someone fails"
+    },
+    "worker:98": {
+      "ko": "더 올릴 사진 없음",
+      "en": "no photos left"
+    },
+    "worker:100": {
+      "ko": "이 사진 실패 → 모두 멈춤",
+      "en": "this photo failed → stop all"
+    },
+    "uploadPhoto:122": {
+      "ko": "첫 시도 성공",
+      "en": "first try ok"
+    },
+    "uploadPhoto:130": {
+      "ko": "재시도할 URL 없음",
+      "en": "no retry URL"
+    },
+    "uploadPhoto:140": {
+      "ko": "재시도 성공",
+      "en": "retry ok"
+    },
+    "cancelAndClear:174": {
+      "ko": "서버 분석 취소",
+      "en": "cancel on server"
+    },
+    "cancelAndClear:176": {
+      "ko": "취소 실패",
+      "en": "cancel failed"
+    },
+    "recoverCancelFailure:189": {
+      "ko": "404: 이미 없음",
+      "en": "404: already gone"
+    },
+    "recoverCancelFailure:193": {
+      "ko": "409가 아님",
+      "en": "not 409"
+    },
+    "recoverCancelFailure:195": {
+      "ko": "409: 서버 상태 확인",
+      "en": "409: check server status"
+    },
+    "recoverCancelFailure:197": {
+      "ko": "아직 올리는 중",
+      "en": "still uploading"
+    },
+    "recoverCancelFailure:200": {
+      "ko": "상태 조회도 실패",
+      "en": "status check failed too"
+    },
+    "startAnalysis:209": {
+      "ko": "분석 시작 요청",
+      "en": "request start"
+    },
+    "startAnalysis:211": {
+      "ko": "시작 실패",
+      "en": "start failed"
+    },
+    "startAnalysis:212": {
+      "ko": "네트워크 오류면 상태로 확인",
+      "en": "network error → check status"
+    },
+    "resolveStartOutcome:224": {
+      "ko": "아직 올리는 중 → 다시 시작",
+      "en": "still uploading → start again"
+    },
+    "resolveStartOutcome:229": {
+      "ko": "실패 아님 → 분석 중",
+      "en": "not failed → analyzing"
+    },
+    "findPendingPhotos:248": {
+      "ko": "사진마다",
+      "en": "for each photo"
+    },
+    "findPendingPhotos:250": {
+      "ko": "사진 ID 없음",
+      "en": "no photo ID"
+    },
+    "findPendingPhotos:251": {
+      "ko": "이미 올림 → 건너뜀",
+      "en": "already uploaded → skip"
+    },
+    "findPendingPhotos:254": {
+      "ko": "URL 없음",
+      "en": "no URL"
+    },
+    "analysisIdOf:271": {
+      "ko": "분석 ID 없음",
+      "en": "no analysis ID"
+    }
+  }
+}

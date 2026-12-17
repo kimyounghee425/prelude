@@ -1,0 +1,130 @@
+{
+  "title": "분석 결과 알림 신청 버튼을 보여줍니다",
+  "results": [],
+  "names": {
+    "resolveRegistrationState": "신청 결과 상태 구하기",
+    "EnablePushNotificationButton": "알림 신청 버튼",
+    "useEffect:60": "신청 중일 때 알림 신청",
+    "handlePress": "버튼 누르기"
+  },
+  "funcs": {
+    "resolveRegistrationState": {
+      "does": "알림 신청 결과를 버튼 상태로 바꿉니다.",
+      "cases": [
+        {
+          "when": "신청 완료",
+          "lit": "registered",
+          "then": "registered를 돌려줍니다",
+          "a": 14,
+          "b": 14
+        },
+        {
+          "when": "알림 차단",
+          "lit": "blocked",
+          "then": "blocked를 돌려줍니다",
+          "a": 15,
+          "b": 15
+        },
+        {
+          "when": "그 밖의 결과",
+          "then": "idle을 돌려줍니다",
+          "a": 16,
+          "b": 16
+        },
+        {
+          "when": "신청 오류",
+          "then": "idle을 돌려줍니다",
+          "a": 17,
+          "b": 18
+        }
+      ]
+    },
+    "EnablePushNotificationButton": {
+      "does": "신청 상태에 맞는 버튼을 그립니다.",
+      "cases": [
+        {
+          "when": "분석 ID 바뀜",
+          "then": "추적 ID를 새로 저장합니다",
+          "a": 51,
+          "b": 52
+        },
+        {
+          "when": "이전 ID 있음",
+          "then": "상태를 idle로 되돌립니다",
+          "a": 53,
+          "b": 54
+        },
+        {
+          "when": "대기 중 ID 생김",
+          "then": "상태를 registering으로 바꿉니다",
+          "a": 55,
+          "b": 56
+        },
+        {
+          "when": "그 밖",
+          "then": "버튼을 그립니다",
+          "a": 94,
+          "b": 102
+        }
+      ]
+    },
+    "useEffect:60": {
+      "cases": [
+        {
+          "when": "신청 중 아님",
+          "then": "아무것도 하지 않습니다",
+          "a": 61,
+          "b": 61
+        },
+        {
+          "when": "화면이 이미 닫힘",
+          "then": "결과를 버립니다",
+          "a": 65,
+          "b": 65
+        },
+        {
+          "when": "완료와 콜백 있음",
+          "then": "idle로 두고 콜백을 부릅니다",
+          "a": 66,
+          "b": 70
+        },
+        {
+          "when": "그 밖",
+          "then": "결과 상태를 저장합니다",
+          "to": "resolveRegistrationState",
+          "a": 71,
+          "b": 77
+        }
+      ]
+    },
+    "handlePress": {
+      "cases": [
+        {
+          "when": "누를 수 없는 상태",
+          "then": "아무것도 하지 않습니다",
+          "a": 80,
+          "b": 80
+        },
+        {
+          "when": "차단 상태",
+          "lit": "blocked",
+          "then": "설정 화면을 엽니다",
+          "a": 82,
+          "b": 85
+        },
+        {
+          "when": "분석 ID 없음",
+          "then": "waiting으로 바꿉니다",
+          "a": 87,
+          "b": 90
+        },
+        {
+          "when": "그 밖",
+          "then": "registering으로 바꿉니다",
+          "a": 91,
+          "b": 91
+        }
+      ]
+    }
+  }
+}

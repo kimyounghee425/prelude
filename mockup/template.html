@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>code-layer 목업</title>
+<style>
+  :root {
+    --bg: #1e1e1e; --side: #181818; --bar: #252526; --band: #262626; --line: #2f2f2f;
+    --text: #d4d4d4; --dim: #8a8a8a; --faint: #5c5c5c; --hi: #ffffff;
+    --accent: #4f9cf9; --on: #264f78; --warn: #d7a35b;
+    --ui: -apple-system, "Pretendard", "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--text); font: 13px/1.5 var(--ui); display: grid; grid-template-rows: 34px 1fr 24px; grid-template-columns: 236px 1fr; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; text-align: left; }
+
+  header { grid-column: 1 / -1; background: var(--bar); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; padding-right: 10px; }
+  .brand { width: 226px; padding-left: 14px; color: var(--dim); font-size: 12px; }
+  .tab { height: 34px; padding: 0 14px; display: flex; align-items: center; background: var(--bg); border-right: 1px solid var(--line); border-top: 1px solid var(--accent); font-family: var(--mono); font-size: 12.5px; }
+  .seg { display: flex; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px; }
+  .seg:first-of-type { margin-left: auto; }
+  .seg button { padding: 1px 12px; border-radius: 4px; color: var(--dim); font-size: 12px; }
+  .seg button[aria-pressed="true"] { background: #3a3a3a; color: var(--hi); }
+  kbd { color: var(--faint); font: 11px var(--mono); }
+
+  nav { background: var(--side); border-right: 1px solid var(--line); padding: 10px 0 30px; overflow: auto; }
+  nav button { display: flex; width: 100%; padding: 2px 14px; color: var(--dim); font: 12px var(--mono); }
+  nav button.sub { padding-left: 28px; }
+  nav button:hover { color: var(--hi); }
+  nav button.flow { color: var(--text); }
+  nav button.cur { background: #2a2d2e; color: var(--hi); box-shadow: inset 2px 0 var(--accent); }
+  nav button span { margin-left: auto; color: var(--faint); font-size: 11px; }
+
+  main { display: flex; min-width: 0; min-height: 0; }
+  #story, #source { overflow: auto; min-width: 0; padding-bottom: 80px; }
+  #story { flex: 1; }
+  #source { flex: 1; padding-top: 10px; font: 12.5px/1.55 var(--mono); border-left: 1px solid var(--line); }
+  body[data-mode="story"] #source, body[data-mode="source"] #story { display: none; }
+  body[data-mode="source"] #source { border-left: 0; }
+
+  /* 파일 한눈에 */
+  .file { padding: 16px 20px 14px 44px; border-bottom: 1px solid var(--line); }
+  .file h1 { margin: 0 0 10px; font: 600 14px var(--mono); color: var(--hi); }
+  .file h1 small { font: 12px var(--ui); color: var(--faint); margin-left: 10px; }
+  .file dl { margin: 0; display: grid; grid-template-columns: 64px 1fr; row-gap: 5px; align-items: baseline; }
+  .file dt { color: var(--faint); font-size: 12px; }
+  .file dd { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; font: 12.5px var(--mono); }
+  .go { color: var(--text); border-bottom: 1px solid var(--line); }
+  .go:hover { color: var(--hi); border-color: var(--accent); }
+  .arrow, .muted { color: var(--faint); font-family: var(--ui); font-size: 12px; }
+  .note { margin-top: 10px; color: var(--faint); font-size: 11.5px; }
+
+  /* 함수 */
+  .f { border-bottom: 1px solid var(--line); }
+  .fh { display: grid; grid-template-columns: 44px 1fr auto 76px; align-items: baseline; padding: 6px 20px 6px 0; cursor: pointer; position: sticky; top: 0; z-index: 2; background: var(--bg); }
+  .fh:hover, .f.open > .fh { background: var(--band); }
+  .f.flow > .fh { box-shadow: inset 3px 0 var(--accent); }
+  .f.nested .fh { padding-left: 14px; }
+  .chev { text-align: right; padding-right: 12px; color: var(--faint); font-size: 10px; }
+  .chev::before { content: "▸"; }
+  .f.open .chev::before { content: "▾"; }
+  .sig { font: 600 12.5px var(--mono); color: var(--text); margin-right: 12px; }
+  .f.open .sig, .f.flow .sig { color: var(--hi); }
+  .sum { color: var(--dim); font-size: 12px; }
+  .sum b { font-weight: 400; color: var(--text); }
+  .fb { display: none; padding: 2px 0 12px; }
+  .f.open .fb { display: block; }
+
+  /* 행 */
+  .g { display: grid; grid-template-columns: 44px 1fr auto 76px; padding: 8px 20px 1px 0; color: var(--faint); font-size: 11.5px; }
+  .g.then { padding-top: 6px; }
+  .g.then span:nth-child(2)::before { content: "── "; } .g.then span:nth-child(2)::after { content: " ──"; }
+  .r { display: grid; grid-template-columns: 44px 1fr auto 76px; align-items: baseline; padding: 1px 20px 1px 0; }
+  .r.kid { cursor: default; }
+  .r:hover, .r.on { background: #2a2d2e; }
+  .r.can { cursor: pointer; }
+  .k { text-align: right; padding-right: 12px; color: var(--accent); font: 12px var(--mono); }
+  .k.lbl { color: var(--faint); font: 11.5px var(--ui); }
+  .t { font: 12.5px var(--mono); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t .tog { display: inline-block; width: 12px; color: var(--faint); font-size: 9px; }
+  .t .kw { color: var(--dim); }
+  .t .cv { color: var(--faint); margin-left: 3px; }
+  .t .s { color: #ce9178; }
+  .t [data-g] { border-bottom: 1px dotted transparent; }
+  body[data-lang="ko"] .t [data-g]:hover { border-bottom-color: var(--dim); }
+  .t .acts { color: var(--dim); margin-left: 10px; }
+  .t .acts .ar { color: var(--faint); margin-right: 4px; }
+  .r.open .acts { display: none; }
+  .t .gl { color: var(--faint); font: 11.5px var(--ui); margin: 0 2px 0 4px; }
+  body[data-lang="en"] .gl:not(.keep) { display: none; }
+  .fh .gl { font-weight: 400; margin-left: 8px; }
+  .f.open > .fh .tags { visibility: hidden; }
+  .divider { padding: 18px 20px 6px 44px; color: var(--faint); font-size: 11.5px; border-bottom: 1px solid var(--line); }
+  .t .end { color: var(--faint); font: 11.5px var(--ui); margin-left: 10px; }
+  .t .more { color: var(--faint); font: 11px var(--ui); margin-left: 8px; }
+  .pad { display: inline-block; }
+  .pad.l1 { width: 26px; } .pad.l2 { width: 52px; } .pad.l3 { width: 78px; }
+  .tags { display: flex; gap: 7px; padding-left: 14px; white-space: nowrap; }
+  .tag { font-size: 11.5px; color: var(--dim); }
+  .tag.q { color: var(--warn); cursor: help; }
+  .tag.dead { color: var(--warn); cursor: help; }
+  .ln { text-align: right; color: var(--faint); font: 11.5px var(--mono); white-space: nowrap; cursor: pointer; }
+  .ln:hover { color: var(--accent); }
+  .hint { display: grid; grid-template-columns: 44px 1fr; padding: 0 20px 2px 0; font: 11.5px var(--mono); color: var(--faint); }
+  .hint span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gloss { display: none !important; grid-template-columns: 44px 1fr; padding: 8px 20px 0 0; font-size: 11.5px; color: var(--faint); }
+  .gloss span:last-child { line-height: 1.7; }
+  .gloss code { font: 11.5px var(--mono); color: var(--dim); }
+  body[data-lang="en"] .gloss { display: none; }
+  .peek { margin: 2px 20px 6px 44px; background: #161616; border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; font: 12.5px/1.55 var(--mono); overflow-x: auto; }
+
+  .code { display: grid; grid-template-columns: 52px 1fr; white-space: pre; }
+  .code i { font-style: normal; text-align: right; padding-right: 14px; color: var(--faint); user-select: none; }
+  .code.on { background: var(--on); }
+  .c { color: #6a9955; } .str { color: #ce9178; } .w { color: #c586c0; }
+
+  /* 1층: LLM 요약 */
+  .brief { padding: 18px 20px 16px 44px; border-bottom: 1px solid var(--line); background: #202124; }
+  .brief .bt { display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; font-size: 11.5px; }
+  .brief .llm { color: var(--accent); font-weight: 600; letter-spacing: .02em; }
+  .brief h2 { margin: 0 0 4px; font: 600 16px/1.4 var(--ui); color: var(--hi); }
+  .brief .res { margin: 0 0 10px; color: var(--text); font-size: 13px; }
+  .brief ol { margin: 0; padding-left: 18px; display: grid; gap: 7px; }
+  .brief li { font-size: 13px; line-height: 1.6; color: var(--text); max-width: 920px; }
+  .brief li b { color: var(--hi); font-weight: 600; margin-right: 6px; }
+  .brief li.warn b { color: var(--warn); }
+  .brief code, .does code { font: 12px var(--mono); color: #9cdcfe; }
+  .ref { font: 11px var(--mono); color: var(--faint); margin-left: 6px; border-bottom: 1px dotted var(--faint); }
+  .ref:hover { color: var(--accent); }
+  .ck { font-size: 11px; margin-left: 6px; cursor: help; }
+  .ck.ok { color: #6a9955; }
+  .ck.bad { color: var(--warn); }
+  /* 함수 머리: 한국어 이름과 LLM 한 줄 */
+  .kname { font: 600 13.5px var(--ui); color: var(--hi); margin-right: 8px; }
+  .kname + .sig { font-weight: 400; color: var(--dim) !important; font-size: 12px; }
+  .does { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text); }
+  .f:not(.open) .does { color: var(--dim); }
+  /* 갈래 라벨 */
+  .t .say { font: 13px var(--ui); color: var(--hi); margin-right: 10px; }
+  .t .cx.dim, .t .cx.dim * { color: var(--faint) !important; }
+  .t .acts .ak { color: var(--text); font-family: var(--ui); }
+  .tag.t-throw { color: #c586c0; }
+  /* ── 위계: 흰색은 함수 제목만 ── */
+  .fh { grid-template-columns: 44px 1fr auto 76px; padding: 9px 20px 3px 0; }
+  .fname, .kname { font-size: 15px; font-weight: 600; color: var(--hi); }
+  .kname { font-family: var(--ui); margin-right: 10px; }
+  .fname { font-family: var(--mono); font-size: 14.5px; }
+  .f:not(.flow) .fname, .f:not(.flow) .kname { font-size: 13px; font-weight: 500; color: var(--text); }
+  .f:not(.flow) .fname { font-size: 12.5px; }
+  .fmeta { padding: 0 96px 9px 44px; cursor: pointer; }
+  .f.nested .fmeta { padding-left: 58px; }
+  .f.open > .fmeta, .fmeta:hover { background: var(--band); }
+  .fh:hover + .fmeta { background: var(--band); }
+  .does { display: block; margin: 0; font-size: 12.5px; color: var(--text); }
+  .f:not(.open) .does { color: var(--dim); }
+  .fsub { display: none; margin-top: 3px; font-size: 11.5px; color: var(--dim); }
+  .fsub .params { font-family: var(--mono); margin-right: 10px; }
+  .f.open > .fmeta .fsub { display: block; }
+  .f.flow + .f.flow { margin-top: 20px; border-top: 1px solid var(--line); }
+  .f.open > .fh .tags { visibility: visible; }
+  .fb { padding: 6px 0 16px; }
+  .section { padding: 26px 20px 8px 44px; font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: .06em; }
+  /* 행 */
+  .r { padding: 3px 20px 3px 0; }
+  .g { font-size: 11px; font-weight: 600; color: var(--dim); letter-spacing: .04em; padding: 12px 20px 4px 0; }
+  .t .say { color: var(--text); font-weight: 500; }
+  .t .acts, .t .acts .ak { color: var(--dim); font: 12.5px var(--ui); }
+  .t .end { font-size: 10.5px; color: var(--dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; }
+  .tags { display: grid; gap: 0; padding-left: 14px; justify-items: start; }
+  .r .tags { opacity: .5; }
+  .r:hover .tags { opacity: 1; }
+  .r .ln { opacity: 0; }
+  .r:hover .ln, body[data-mode="split"] .r .ln { opacity: 1; }
+  /* 요약 */
+  .brief { padding: 20px 20px 20px 44px; }
+  .brief .res, .brief li { max-width: 760px; }
+  .brief li { font-size: 12.5px; line-height: 1.65; }
+  .brief ol { gap: 9px; }
+  .brief li b { color: var(--text); }
+  .brief li.warn { border-left: 2px solid var(--warn); padding-left: 10px; margin-left: -12px; }
+  .brief li.bad { color: var(--dim); }
+  .brief code, .does code { color: var(--text); background: rgba(255,255,255,.06); padding: 0 4px; border-radius: 3px; }
+  .ref { font: 11.5px var(--ui); color: var(--dim); border: 1px solid var(--line); border-radius: 3px; padding: 0 6px; margin-left: 6px; }
+  .ck.bad { font-size: 12px; font-weight: 600; }
+  .file { padding: 12px 20px 12px 44px; }
+  .file h1 { font: 400 12.5px var(--mono); color: var(--dim); margin-bottom: 6px; }
+  .file dd { font-size: 12px; }
+  .tags, .r .ln, .fh .ln { align-self: center; }
+  .tags { align-items: center; }
+  .ck { white-space: nowrap; }
+  .brief ol { list-style: none; padding-left: 0; }
+  .brief li.warn { margin-left: 0; }
+  .brief li.bad .ck { display: inline-block; }
+  .brief ul { margin: 3px 0 0; padding-left: 16px; display: block; }
+  .brief ul li { line-height: 1.7; }
+  .brief li.bad ul { color: var(--dim); }
+  nav button .nk { margin: 0; color: inherit; font: 12px var(--ui); }
+  footer { grid-column: 1 / -1; background: #007acc; color: #fff; font-size: 11.5px; display: flex; gap: 18px; align-items: center; padding: 0 12px; }
+  footer .r2 { margin-left: auto; }
+</style>
+</head>
+<body data-mode="story" data-lang="ko">
+
+<header>
+  <div class="brand" id="brand"></div>
+  <div class="tab" id="tab"></div>
+  <div class="seg" id="lang" role="group" aria-label="언어">
+    <button data-lang="en" aria-pressed="false">EN</button>
+    <button data-lang="ko" aria-pressed="true">한국어</button>
+  </div>
+  <div class="seg" id="mode" role="group" aria-label="보기">
+    <button data-mode="story" aria-pressed="true" data-t="view_story"></button>
+    <button data-mode="split" aria-pressed="false" data-t="view_split"></button>
+    <button data-mode="source" aria-pressed="false" data-t="view_source"></button>
+  </div>
+  <kbd>L · K · E</kbd>
+</header>
+<nav id="outline"></nav>
+<main><section id="story"></section><section id="source"></section></main>
+<footer><span id="foot1"></span><span id="foot2"></span><span class="r2" id="foot3"></span></footer>
+
+<script type="application/json" id="data">__DATA__</script>
+<script type="application/json" id="glossary">__GLOSSARY__</script>
+<script type="text/plain" id="src">__SRC__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const G = JSON.parse(document.getElementById('glossary').textContent);
+const SRC = document.getElementById('src').textContent.replace(/\n$/, '').split('\n');
+
+// 고정 UI 단어. 한국어 판의 한국어는 이것 + 용어집뿐
+const T = {
+  en: { view_story: 'View', view_split: 'Side by side', view_source: 'Source',
+    lines: n => `${n} lines`, funcs: n => `${n} functions`, entry: 'entry', path: 'main path', state: 'state',
+    mem_only: 'memory', mem_file: 'memory + file', setup: 'setup', guards: n => `${n} early exits`,
+    chain: n => `${n}-way branch`, then: a => `then (from branch ${a.join(', ')})`, end: 'exits', ends_in: n => `${n} exit${n > 1 ? 's' : ''} inside`,
+    hidden: n => `+${n} line${n > 1 ? 's' : ''}`, exits: n => `${n} exit${n > 1 ? 's' : ''}`, falls: 'falls through', called: 'called by', none: 'no callers in app/',
+    card_below: 'separate card', others: n => `Other functions (${n})`, more_acts: n => `+${n} more`, gloss: 'terms', dead: 'never runs?',
+    dead_why: (p, v, l) => `Every call in app/ passes ${p}=${v} (${l.join(', ')}). Tests excluded.`,
+    q_why: w => `Couldn't resolve: ${w.join(', ')}`,
+    fx: { mem: 'memory', file: 'file', db_r: 'DB read', db_w: 'DB write', http: 'HTTP', ext: 'external', unknown: '?', throw: 'error escapes' },
+    throw_why: 'An error on this line is not caught here and rises to the caller', sec_key: n => `Key functions (${n}) · picked by LLM`,
+    llm: 'LLM summary', checked: (a, b) => `each sentence checked against code · ${a}/${b} match`, missing: n => ` · ${n} branches unlabeled`, key: 'key', key_note: 'picked by LLM', ok: 'matches the code', bad: 'summary differs from code',
+    foot_llm: 'Summary, labels: LLM (hand-written in mockup), checked against code',
+    foot1: 'Structure, badges, lines: extracted from code (no LLM, comments ignored)', foot2: '',
+    foot3: (a, b) => `${a} source lines → ${b} rows`, path_note: 'follows the largest callee', how: { decorator: 'registered', call: '' } },
+  ko: { view_story: '해석', view_split: '나란히', view_source: '원문',
+    lines: n => `${n}줄`, funcs: n => `함수 ${n}개`, entry: '진입점', path: '주요 흐름', state: '상태',
+    mem_only: '메모리', mem_file: '메모리 + 파일', setup: '준비', guards: n => `먼저 거르는 ${n}가지`,
+    chain: n => `${n}갈래`, then: a => `이어서 (${a.join('·')}번 갈래에서)`, end: '끝', ends_in: n => `안에 끝 ${n}`,
+    hidden: n => `+${n}줄`, exits: n => `끝 ${n}곳`, falls: '끝까지 감', called: '부르는 곳', none: 'app/ 안에 부르는 곳 없음',
+    card_below: '아래 카드', others: n => `그 밖의 함수 ${n}개`, more_acts: n => `외 ${n}`, gloss: '용어', dead: '도달 안 함?',
+    dead_why: (p, v, l) => `app/ 안의 모든 호출이 ${p}=${v} 를 넘김 (${l.join(', ')}). 테스트 호출은 제외`,
+    q_why: w => `확인 못 함: ${w.join(', ')}`,
+    fx: { mem: '메모리', file: '파일', db_r: 'DB읽기', db_w: 'DB쓰기', http: 'HTTP', ext: '외부', unknown: '?', throw: '오류 밖으로' },
+    throw_why: '이 줄에서 오류가 나면 이 함수 안에서 잡지 않아 부른 쪽으로 올라감', sec_key: n => `핵심 함수 ${n}개 · LLM이 고름`,
+    llm: 'LLM 요약', checked: (a, b) => `문장마다 코드와 대조 · ${a}/${b} 맞음`, missing: n => ` · 라벨 없는 갈래 ${n}`, key: '핵심', key_note: 'LLM이 고름', ok: '코드와 맞음', bad: '요약이 코드와 다름',
+    foot_llm: '요약·라벨: LLM (목업은 손으로 씀), 코드와 대조',
+    foot1: '구조·배지·줄 번호: 코드에서 추출 (LLM 없음, 주석 안 봄)', foot2: '용어: LLM 번역 (목업은 손으로 씀)',
+    foot3: (a, b) => `원문 ${a}줄 → ${b}행`, path_note: '가장 큰 호출 대상을 따라감', how: { decorator: '등록', call: '' } },
+};
+const FX_ORDER = ['mem', 'file', 'db_r', 'db_w', 'http', 'ext', 'unknown', 'throw'];
+const S = D.summary;
+const lang = () => document.body.dataset.lang;
+const md = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+const ck = c => !c || c.ok ? '' : `<span class="ck bad" title="${esc(c.why.join('\n'))}">⚠ ${L.bad}</span>`;
+const fnAt = (a, b) => D.funcs.filter(f => f.a <= a && b <= f.b).sort((x, y) => (x.b - x.a) - (y.b - y.a))[0];
+const fname = n => lang() === 'ko' && gloss(n, n) ? gloss(n, n) : n;
+function refs(r) {
+  const by = new Map();  // 함수 → 줄들
+  for (const [a, b] of r || []) { const f = fnAt(a, b); const k = f ? f.name : ''; by.set(k, [...(by.get(k) || []), [a, b]]); }
+  return [...by].map(([name, ls]) => `<button class="ref" data-ref="${ls[0][0]}-${ls[0][1]}" title="${ls.map(([a, b]) => span(a, b)).join(' ')}">${name ? esc(fname(name)) + ' ›' : span(...ls[0])}</button>`).join('');
+}
+let L = T[document.body.dataset.lang];
+
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const span = (a, b) => `L${a}${b > a ? '–' + b : ''}`;
+const fmtConst = v => typeof v === 'string' ? `"${v}"` : String(v);
+const KW = new Set(D.lang === 'ts'
+  ? ['if', 'else', 'try', 'catch', 'finally', 'for', 'while', 'do', 'of', 'in', 'return', 'throw', 'await', 'async', 'function', 'const', 'let', 'new', 'switch', 'case', 'default', 'typeof', 'instanceof', 'null', 'undefined', 'true', 'false', 'continue', 'break']
+  : ['if', 'elif', 'else', 'try', 'except', 'finally', 'for', 'while', 'in', 'not', 'and', 'or', 'is', 'return', 'raise', 'await', 'async', 'def', 'lambda', 'None', 'True', 'False', 'continue', 'break']);
+const gloss = (fn, w) => G.symbols[`${fn}.${w}`] || G.words[w];
+
+// 코드 한 줄 칠하기: 문자열, 키워드, 상수 값, 용어 hover. 쓰인 용어는 seen에 모음
+const CARRIERS = new Set(D.carriers);
+let glossed = new Set();  // 이 함수에서 이미 뜻을 붙인 이름
+function paint(text, fn, seen) {
+  const shown = new Set();
+  return text.split(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/).map((part, i) => {
+    if (i % 2) return `<span class="s">${esc(part)}</span>`;
+    return esc(part).replace(/[A-Za-z_][A-Za-z0-9_]*/g, w => {
+      if (KW.has(w)) return `<span class="kw">${w}</span>`;
+      if (w in D.consts) {
+        if (shown.has(w)) return w;
+        shown.add(w);
+        return `${w}<span class="cv">${esc(fmtConst(D.consts[w]))}</span>`;
+      }
+      const g = gloss(fn, w);
+      if (g && seen) {
+        seen.add(w);
+        const inline = CARRIERS.has(w) && !glossed.has(w) ? (glossed.add(w), `<span class="gl">${esc(g)}</span>`) : '';
+        return `<span data-g="${w}" title="${esc(g)}">${w}</span>${inline}`;
+      }
+      return w;
+    });
+  }).join('');
+}
+
+// 펼치지 않은 행의 요약: 안쪽 효과와 끝 개수
+const kidsOf = n => n.kids || [];
+function agg(nodes) {
+  let fx = new Set(), why = [], ends = 0;
+  for (const n of nodes) {
+    if (n.group) { const a = agg(n.rows); a.fx.forEach(x => fx.add(x)); why.push(...a.why); ends += a.ends; continue; }
+    (n.fx || []).forEach(x => fx.add(x)); why.push(...(n.why || []));
+    if (n.kind === 'return' || n.kind === 'raise') ends++;
+    if (n.kind === 'branch') for (const arm of n.arms) {
+      (arm.fx || []).forEach(x => fx.add(x)); why.push(...(arm.why || []));
+      const a = agg(kidsOf(arm)); a.fx.forEach(x => fx.add(x)); why.push(...a.why); ends += a.ends;
+    }
+    if (n.kind === 'loop') { const a = agg(kidsOf(n)); a.fx.forEach(x => fx.add(x)); why.push(...a.why); ends += a.ends; }
+  }
+  return { fx, why, ends };
+}
+const SLOTS = FX_ORDER.filter(x => D.funcs.some(f => f.fx.includes(x)));
+const slotW = x => [...L.fx[x]].reduce((w, c) => w + (c.charCodeAt(0) > 0x2e80 ? 11.5 : c === ' ' ? 3.5 : 6.6), 9);
+function tags(fx, why, dead) {
+  const has = x => fx.has ? fx.has(x) : fx.includes(x);
+  const h = SLOTS.map(x => !has(x) ? '<span></span>' : x === 'unknown'
+    ? `<span class="tag q" title="${esc(L.q_why([...new Set(why)]))}">${L.fx[x]}</span>`
+    : `<span class="tag t-${x}" ${x === 'throw' ? `title="${L.throw_why}"` : ''}>${L.fx[x]}</span>`).join('');
+  const d = dead ? `<span class="tag dead" title="${esc(L.dead_why(dead.param, dead.value, dead.lines))}">${L.dead}</span>` : '<span></span>';
+  return `<span class="tags" style="grid-template-columns:auto ${SLOTS.map(x => slotW(x) + 'px').join(' ')}">${d}${h}</span>`;
+}
+
+let rowCount = 0, uid = 0;
+const NODES = {};
+function line(o) {
+  rowCount++;
+  const id = ++uid;
+  NODES[id] = o;
+  return `<div class="r ${o.kids ? 'can' : ''} ${o.depth ? 'kid' : ''}" data-id="${id}" ${o.parent ? `data-p="${o.parent}"` : ''} ${o.hide ? 'hidden' : ''}>
+    <span class="k ${o.lbl ? 'lbl' : ''}">${o.key ?? ''}</span>
+    <span class="t"><span class="pad l${o.depth || 0}"></span>${o.kids ? '<span class="tog">▸</span>' : ''}${o.html}${o.end ? `<span class="end">${o.end}</span>` : ''}${o.more ? `<span class="more">${o.more}</span>` : ''}</span>
+    ${o.tags || '<span></span>'}<span class="ln" data-a="${o.a}" data-b="${o.b}">${span(o.a, o.b)}</span></div>`;
+}
+
+// 행 그리기. depth 0의 자식은 접어 둠
+function rows(list, fn, seen, ctx = {}) {
+  let out = '', guardNo = 0;
+  for (const n of list) {
+    if (n.group === 'setup') { out += rows(n.rows, fn, seen, { ...ctx, key: L.setup, lbl: true }); continue; }
+    if (n.group === 'guards') {
+      out += `<div class="g"><span></span><span>${L.guards(n.rows.length)}</span></div>`;
+      for (const g of n.rows) out += rows([g], fn, seen, { ...ctx, key: ++guardNo });
+      continue;
+    }
+    if (n.group === 'chain') {
+      const br = n.rows[0];
+      out += `<div class="g"><span></span><span>${L.chain(br.arms.length)}</span></div>`;
+      out += rows(n.rows, fn, seen, { ...ctx, numberArms: true });
+      continue;
+    }
+    if (n.group === 'then') {
+      out += `<div class="g then"><span></span><span>${L.then(n.from)}</span></div>`;
+      out += rows(n.rows, fn, seen, ctx);
+      continue;
+    }
+    out += node(n, fn, seen, ctx);
+    ctx = { ...ctx, key: ctx.lbl ? '' : ctx.key };
+  }
+  return out;
+}
+function node(n, fn, seen, ctx) {
+  const depth = ctx.depth || 0;
+  if (ctx.hide) seen = new Set();  // 접힌 행의 말은 용어 줄에 안 넣음 (hover는 됨)
+  if (n.kind === 'branch') {
+    let out = '';
+    n.arms.forEach((arm, i) => {
+      const head = labeled(fn, arm, !arm.test ? `<span class="kw">${arm.kw}</span>`
+        : `<span class="kw">${arm.kw}</span> ${paint(arm.test, fn, seen)}`);
+      const kids = kidsOf(arm), a = agg(kids);
+      (arm.fx || []).forEach(x => a.fx.add(x)); a.why.push(...(arm.why || []));
+      const key = ctx.numberArms ? i + 1 : (i === 0 ? ctx.key : '');
+      out += armRow(arm, head, kids, a, fn, seen, { ...ctx, key, depth });
+    });
+    return out;
+  }
+  if (n.kind === 'loop') {
+    const kids = kidsOf(n), a = agg(kids); (n.fx || []).forEach(x => a.fx.add(x));
+    return armRow(n, labeled(fn, n, paint(n.text, fn, seen)), kids, a, fn, seen, { ...ctx, depth });
+  }
+  if (n.kind === 'def') {
+    return line({ key: ctx.key, lbl: ctx.lbl, depth, html: `<button class="go" data-go="${n.ref}">${paint(n.text, fn, seen)}</button>`,
+      more: L.card_below, a: n.a, b: n.b, parent: ctx.parent, hide: ctx.hide });
+  }
+  return line({ key: ctx.key, lbl: ctx.lbl, depth, html: paint(n.text, fn, seen), end: n.end ? L.end : '',
+    tags: tags(new Set(n.fx), n.why), a: n.a, b: n.b, parent: ctx.parent, hide: ctx.hide });
+}
+// LLM 갈래 라벨이 있으면 라벨이 주인공, 코드는 흐리게
+function labeled(fn, arm, code) {
+  const say = S?.arms[`${fn}:${arm.a}`]?.[lang()];
+  return say ? `<span class="say">${esc(say)}</span><span class="cx dim">${code}</span>` : code;
+}
+function actLabel(x, fn, seen) {
+  const g = gloss(fn, x.replace(/ =$/, '').split('.').pop());
+  return lang() === 'ko' && g ? `<span class="ak" title="${esc(x)}">${esc(g)}</span>` : paint(x, fn, seen);
+}
+function acts(nodes, out = []) {
+  for (const n of nodes) {
+    if (n.group) { acts(n.rows, out); continue; }
+    if (n.act && !out.includes(n.act)) out.push(n.act);
+    if (n.kind === 'branch') n.arms.forEach(arm => acts(kidsOf(arm), out));
+    if (n.kind === 'loop') acts(kidsOf(n), out);
+  }
+  return out;
+}
+function armRow(arm, head, kids, a, fn, seen, ctx) {
+  if (ctx.hide) seen = new Set();
+  const list = acts(kids);
+  if (list.length) {
+    const more = list.length > 3 ? ` <span class="gl keep">${L.more_acts(list.length - 3)}</span>` : '';
+    head += `<span class="acts"><span class="ar">→</span>${list.slice(0, 3).map(x => actLabel(x, fn, seen)).join(' · ')}${more}</span>`;
+  }
+  const depth = ctx.depth || 0;
+  const end = arm.end ? L.end : (a.ends ? L.ends_in(a.ends) : '');
+  const more = arm.hidden ? L.hidden(arm.hidden) : '';
+  const id = uid + 1;
+  let out = line({ key: ctx.key, lbl: ctx.lbl, depth, html: head, end, more, kids: kids.length > 0,
+    tags: tags(a.fx, a.why, arm.dead), a: arm.a, b: arm.b, parent: ctx.parent, hide: ctx.hide });
+  if (arm.def) out += `<div class="hint" ${ctx.hide ? `data-p="${ctx.parent}" hidden` : ''}><span></span><span><span class="pad l${depth}"></span>└ ${paint(arm.def.text, fn, seen)}   L${arm.def.line}</span></div>`;
+  if (kids.length) out += rows(kids, fn, seen, { depth: Math.min(depth + 1, 3), parent: id, hide: true });
+  return out;
+}
+
+const story = document.getElementById('story'), source = document.getElementById('source'), outline = document.getElementById('outline');
+const flowSet = new Set(S ? S.key : D.flow.flatMap(f => f.path));
+// 같은 파일에서 부르면 파일 이름은 한 번만: a.ts › f, g
+const callerText = f => {
+  const seen = new Set(), groups = new Map();
+  for (const c of f.callers) {
+    const label = c.how === 'decorator' ? `@${c.by}` : c.how === 'call' ? c.by : `${c.by} (${c.how})`;
+    if (seen.has(label)) continue;
+    seen.add(label);
+    const [file, who] = label.includes(' › ') ? label.split(' › ') : ['', label];
+    groups.set(file, [...(groups.get(file) || []), who]);
+  }
+  return groups.size ? [...groups].map(([file, who]) => (file ? `${file} › ` : '') + who.join(', ')).join(' · ') : L.none;
+};
+
+function render() {
+  L = T[document.body.dataset.lang];
+  rowCount = 0; uid = 0;
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = L[el.dataset.t]);
+  document.getElementById('tab').textContent = D.file.split('/').pop();
+  document.getElementById('brand').textContent = D.repo;
+  const fileName = D.file.split('/').pop();
+  const open = new Set([...story.querySelectorAll('.f.open')].map(f => f.dataset.name));
+  const first = !story.innerHTML;
+
+  let html = '';
+  if (S) {
+    const l = lang(), st = S.stats;
+    html += `<div class="brief"><div class="bt"><span class="llm">${L.llm}</span><span class="muted">${L.checked(st.pass, st.total)}${st.missing.length ? L.missing(st.missing.length) : ''}</span></div>
+      <h2>${esc(S.file.title[l])}</h2>
+      <p class="res">${md(S.file.result[l])}${refs(S.file.result.refs)}${ck(S.file.result.check)}</p>
+      <ol>${S.file.points.map(pt => `<li class="${pt.warn ? 'warn' : ''} ${pt.check && !pt.check.ok ? 'bad' : ''}"><b>${esc(pt.head[l])}</b>${refs(pt.refs)}${ck(pt.check)}<ul>${[pt[l]].flat().map(x => `<li>${md(x)}</li>`).join('')}</ul></li>`).join('')}</ol></div>`;
+  }
+  html += `<div class="file"><h1>${fileName}<small>${L.lines(D.lines)} · ${L.funcs(D.funcs.length)}</small></h1><dl>
+    <dt>${L.entry}</dt><dd>${D.flow.map(f => `<span class="muted">${esc(f.via)}</span><span class="arrow">→</span>${f.path.map(p => `<button class="go" data-go="${p}">${p}</button>`).join('<span class="arrow">→</span>')}`).join('<br>')}<span class="muted">(${L.path_note})</span></dd>
+    ${D.state.length ? '' : '<!--'}<dt>${L.state}</dt><dd>${D.state.map(s => `<span>${paint(s.name, '', null)} <span class="muted">${s.saved ? L.mem_file : L.mem_only}</span></span>`).join('<span class="arrow">·</span>')}</dd>${D.state.length ? '' : '-->'}
+  </dl></div>`;
+
+  const order = [...[...flowSet].map(n => D.funcs.find(f => f.name === n)),
+    ...D.funcs.filter(f => !flowSet.has(f.name))];
+  const firstOther = order.find(f => !flowSet.has(f.name));
+  // 처음엔 요약의 주의·불일치가 가리키는 함수만 펼침
+  const flagged = new Set(S ? S.file.points.filter(pt => pt.warn || (pt.check && !pt.check.ok)).map(pt => pt.claims?.fn).filter(Boolean) : flowSet);
+  if (S) html += `<div class="section">${L.sec_key(flowSet.size)}</div>`;
+  for (const f of order) {
+    if (f === firstOther) html += `<div class="section">${L.others(order.length - flowSet.size)}</div>`;
+    glossed = new Set([f.name]);
+    const seen = new Set();
+    const own = gloss(f.name, f.name);
+    const ko = lang() === 'ko' && own;
+    const sig = (ko ? `<span class="kname">${esc(own)}</span>` : '') + `<span class="fname">${f.name}</span>`;
+    const params = `${f.async ? 'async ' : ''}${f.sig.slice(f.name.length)}`;
+    const said = S?.funcs[f.name];
+    const does = said ? `<span class="does">${md(said[lang()])}${ck(said.check)}</span>` : '';
+    const fx = new Set(f.fx);
+    const body = rows(f.rows, f.name, seen);
+    const words = [...seen].filter(w => gloss(f.name, w));
+    const summary = `${f.exits ? L.exits(f.exits) + (f.falls ? ' · ' + L.falls : '') : L.falls} · ${L.called} ${esc(callerText(f))}${f.hidden ? ` · ${L.hidden(f.hidden)}` : ''}`;
+    const isOpen = first ? flagged.has(f.name) : open.has(f.name);
+    html += `<div class="f ${flowSet.has(f.name) ? 'flow' : ''} ${f.parent ? 'nested' : ''} ${isOpen ? 'open' : ''}" data-name="${f.name}">
+      <div class="fh"><span class="chev"></span><span>${sig}</span>
+        ${tags(fx, f.why)}<span class="ln" data-a="${f.a}" data-b="${f.b}">${span(f.a, f.b)}</span></div>
+      <div class="fmeta">${does}<span class="fsub"><span class="params">${esc(params)}</span>${summary}</span></div>
+      <div class="fb">${body}${words.length ? `<div class="gloss"><span></span><span>${L.gloss}  ${words.map(w => `<code>${w}</code> ${esc(gloss(f.name, w))}`).join(' · ')}</span></div>` : ''}</div></div>`;
+  }
+  story.innerHTML = html;
+  outline.innerHTML = D.funcs.map(f => `<button data-go="${f.name}" class="${f.parent ? 'sub' : ''} ${flowSet.has(f.name) ? 'flow' : ''}" title="${f.name}">${lang() === 'ko' && gloss(f.name, f.name) ? `<b class="nk">${esc(gloss(f.name, f.name))}</b>` : f.name}<span>${f.a}</span></button>`).join('');
+  document.getElementById('foot1').textContent = L.foot1;
+  document.getElementById('foot2').textContent = S ? L.foot_llm : L.foot2;
+  document.getElementById('foot3').textContent = L.foot3(D.lines, rowCount);
+}
+
+// 원문
+const PY_KW = /\b(def|async|await|return|if|elif|else|and|not|in|or|for|while|with|as|try|except|finally|import|from|None|True|False|raise|lambda|is|class|global|pass|continue|break)\b/g;
+let inDoc = false;
+const TS = D.lang === 'ts';
+const HL = TS
+  ? /(\/\/.*$)|(&#39;(?:[^&]|&(?!#39;))*?&#39;|`[^`]*`|&quot;(?:[^&]|&(?!quot;))*?&quot;)|\b(import|export|from|type|interface|async|await|function|const|let|return|if|else|switch|case|default|throw|try|catch|finally|for|of|while|new|typeof|instanceof|null|undefined|true|false|continue|break)\b/g
+  : /(#.*$)|(f?&quot;(?:[^&]|&(?!quot;))*?&quot;)|\b(def|async|await|return|if|elif|else|and|not|in|or|for|while|with|as|try|except|finally|import|from|None|True|False|raise)\b/g;
+source.innerHTML = SRC.map((l, i) => {
+  const open = TS ? /^\s*\/\*/.test(l) : (l.match(/"""/g) || []).length % 2 === 1;
+  const doc = inDoc || open || (!TS && l.includes('"""'));
+  if (TS ? (open && !l.includes('*/')) || (inDoc && l.includes('*/')) : open) inDoc = !inDoc;
+  const body = doc ? `<span class="${TS ? 'c' : 'str'}">${esc(l)}</span>` : esc(l).replace(HL,
+    (m, c, s) => `<span class="${c ? 'c' : s ? 'str' : 'w'}">${m}</span>`);
+  return `<div class="code" data-n="${i + 1}"><i>${i + 1}</i><span>${body}</span></div>`;
+}).join('');
+const codeRange = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => source.querySelector(`[data-n="${a + i}"]`).outerHTML).join('');
+
+render();
+if (location.hash === '#en') { document.body.dataset.lang = 'en'; document.querySelectorAll('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === 'en')); render(); }
+
+const mode = () => document.body.dataset.mode;
+function setMode(m) {
+  document.body.dataset.mode = m;
+  document.querySelectorAll('#mode button').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === m));
+  story.querySelectorAll('.peek').forEach(p => p.remove());
+}
+function setLang(l) {
+  document.body.dataset.lang = l;
+  document.querySelectorAll('#lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l));
+  render();
+}
+function jump(name) {
+  if (mode() === 'source') setMode('story');
+  const el = story.querySelector(`.f[data-name="${name}"]`);
+  el.classList.add('open');
+  el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+}
+function toggleKids(id, show) {
+  story.querySelectorAll(`[data-p="${id}"]`).forEach(el => {
+    el.hidden = !show;
+    if (!show && el.dataset.id) toggleKids(el.dataset.id, false);
+    if (!show) { const t = el.querySelector('.tog'); if (t) t.textContent = '▸'; }
+  });
+}
+function mark(a, b) {
+  source.querySelectorAll('.code.on').forEach(c => c.classList.remove('on'));
+  for (let n = a; n <= b; n++) source.querySelector(`[data-n="${n}"]`)?.classList.add('on');
+  source.querySelector(`[data-n="${a}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+document.getElementById('mode').onclick = e => e.target.dataset.mode && setMode(e.target.dataset.mode);
+document.getElementById('lang').onclick = e => e.target.dataset.lang && setLang(e.target.dataset.lang);
+outline.onclick = e => { const b = e.target.closest('[data-go]'); if (b) jump(b.dataset.go); };
+document.onkeydown = e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (k === 'l') setMode({ story: 'split', split: 'source', source: 'story' }[mode()]);
+  if (k === 'k') setLang(document.body.dataset.lang === 'ko' ? 'en' : 'ko');
+  if (k === 'e') {
+    const fs = [...story.querySelectorAll('.f')], any = fs.some(f => !f.classList.contains('open'));
+    fs.forEach(f => f.classList.toggle('open', any));
+  }
+};
+function showRef(a, b) {
+  const f = D.funcs.filter(f => f.a <= a && b <= f.b).sort((x, y) => (x.b - x.a) - (y.b - y.a))[0];
+  if (!f) return;
+  jump(f.name);
+  if (mode() === 'split') mark(a, b);
+  const card = story.querySelector(`.f[data-name="${f.name}"]`);
+  card.querySelectorAll('.r').forEach(r => {
+    const ln = r.querySelector('.ln'), ra = +ln.dataset.a, rb = +ln.dataset.b;
+    if (!r.hidden && ra <= b && a <= rb) { r.classList.add('on'); setTimeout(() => r.classList.remove('on'), 1600); }
+  });
+}
+story.onclick = e => {
+  const ref = e.target.closest('[data-ref]');
+  if (ref) { const [a, b] = ref.dataset.ref.split('-').map(Number); return showRef(a, b); }
+  const go = e.target.closest('[data-go]');
+  if (go) return jump(go.dataset.go);
+  const ln = e.target.closest('.ln');
+  if (ln) {
+    const a = +ln.dataset.a, b = +ln.dataset.b;
+    if (mode() === 'split') return mark(a, b);
+    let host = ln.closest('.r, .fh');
+    if (host.classList.contains('fh')) host = host.nextElementSibling;
+    const next = host.nextElementSibling;
+    if (next && next.classList.contains('peek')) return next.remove();
+    return host.insertAdjacentHTML('afterend', `<div class="peek">${codeRange(a, b)}</div>`);
+  }
+  const r = e.target.closest('.r.can');
+  if (r) {
+    const tog = r.querySelector('.tog'), show = tog.textContent === '▸';
+    tog.textContent = show ? '▾' : '▸';
+    r.classList.toggle('open', show);
+    toggleKids(r.dataset.id, show);
+    if (mode() === 'split') mark(+r.querySelector('.ln').dataset.a, +r.querySelector('.ln').dataset.b);
+    return;
+  }
+  const row = e.target.closest('.r');
+  if (row && mode() === 'split') return mark(+row.querySelector('.ln').dataset.a, +row.querySelector('.ln').dataset.b);
+  const head = e.target.closest('.fh, .fmeta');
+  if (head) head.parentElement.classList.toggle('open');
+};
+story.onscroll = () => {
+  const top = story.getBoundingClientRect().top + 8;
+  const now = [...story.querySelectorAll('.f')].filter(f => f.getBoundingClientRect().top <= top).at(-1);
+  outline.querySelectorAll('button').forEach(b => b.classList.toggle('cur', !!now && b.dataset.go === now.dataset.name));
+};
+</script>
+</body>
+</html>

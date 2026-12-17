@@ -1,0 +1,182 @@
+{
+  "title": "새 업로드를 시작하고 저장된 업로드를 잇거나 버립니다",
+  "results": [
+    [
+      "ANALYZING",
+      "분석 중"
+    ],
+    [
+      "DISCARDED",
+      "작업 버림"
+    ],
+    [
+      "NO_LONGER_ACTIVE",
+      "이미 끝난 작업"
+    ],
+    [
+      "RETRY",
+      "다시 시도 필요"
+    ]
+  ],
+  "names": {
+    "startPhotoUpload": "새 업로드 시작",
+    "resumeSavedPhotoUpload": "저장된 업로드 잇기",
+    "discardSavedPhotoUpload": "저장된 업로드 버리기",
+    "continuePreparing": "준비 단계 잇기",
+    "createAnalysisOrRecover": "분석 만들기와 복구",
+    "asCreated": "생성 결과 표시",
+    "loadRequiredJob": "저장된 작업 필수 불러오기"
+  },
+  "funcs": {
+    "startPhotoUpload": {
+      "does": "작업을 저장하고 준비 단계를 잇습니다."
+    },
+    "resumeSavedPhotoUpload": {
+      "does": "저장된 작업을 불러와 이어서 실행합니다.",
+      "cases": [
+        {
+          "when": "저장된 작업 없음",
+          "then": "null",
+          "a": 49,
+          "b": 49
+        },
+        {
+          "when": "준비 중",
+          "lit": "PREPARING",
+          "to": "continuePreparing",
+          "a": 52,
+          "b": 54
+        },
+        {
+          "when": "분석 ID 없음",
+          "then": "오류를 던집니다",
+          "a": 56,
+          "b": 56
+        },
+        {
+          "when": "그 밖",
+          "then": "업로드를 이어서 분석 ID와 상태를 돌려줍니다",
+          "a": 57,
+          "b": 60
+        }
+      ]
+    },
+    "discardSavedPhotoUpload": {
+      "does": "서버 작업을 취소하고 로컬 작업을 지웁니다.",
+      "cases": [
+        {
+          "when": "현재 ID 없음",
+          "then": "서버의 진행 중 분석을 찾습니다",
+          "a": 70,
+          "b": 75
+        },
+        {
+          "when": "취소할 ID 있음",
+          "then": "분석을 취소합니다",
+          "a": 76,
+          "b": 78
+        },
+        {
+          "when": "409 오류",
+          "result": "NO_LONGER_ACTIVE",
+          "a": 79,
+          "b": 80
+        },
+        {
+          "when": "그 밖의 오류",
+          "result": "RETRY",
+          "a": 79,
+          "b": 80
+        },
+        {
+          "when": "로컬 작업 삭제 실패",
+          "then": "무시합니다",
+          "a": 85,
+          "b": 87
+        },
+        {
+          "when": "그 밖",
+          "result": "DISCARDED",
+          "a": 88,
+          "b": 88
+        }
+      ]
+    },
+    "continuePreparing": {
+      "does": "분석을 만들고 사진 업로드를 이어갑니다.",
+      "cases": [
+        {
+          "when": "이미 분석 중",
+          "lit": "ANALYZING",
+          "then": "분석 ID를 돌려줍니다",
+          "result": "ANALYZING",
+          "a": 96,
+          "b": 98
+        },
+        {
+          "when": "그 밖",
+          "then": "업로드를 이어서 결과를 돌려줍니다",
+          "a": 100,
+          "b": 106
+        }
+      ]
+    },
+    "createAnalysisOrRecover": {
+      "does": "분석을 만들고 네트워크 오류면 서버 상태로 복구합니다.",
+      "cases": [
+        {
+          "when": "첫 시도 성공",
+          "to": "asCreated",
+          "a": 114,
+          "b": 114
+        },
+        {
+          "when": "네트워크 외 오류",
+          "then": "오류를 다시 던집니다",
+          "a": 115,
+          "b": 116
+        },
+        {
+          "when": "서버가 분석 중",
+          "lit": "ANALYZING",
+          "then": "분석 ID를 돌려줍니다",
+          "a": 120,
+          "b": 122
+        },
+        {
+          "when": "서버가 올리는 중",
+          "lit": "UPLOADING",
+          "then": "분석을 취소합니다",
+          "a": 123,
+          "b": 125
+        },
+        {
+          "when": "그 밖",
+          "then": "분석을 다시 만듭니다",
+          "to": "asCreated",
+          "a": 127,
+          "b": 127
+        }
+      ]
+    },
+    "asCreated": {
+      "does": "결과에 CREATED 표시를 붙입니다."
+    },
+    "loadRequiredJob": {
+      "cases": [
+        {
+          "when": "저장된 작업 없음",
+          "then": "오류를 던집니다",
+          "a": 136,
+          "b": 136
+        },
+        {
+          "when": "그 밖",
+          "then": "작업을 돌려줍니다",
+          "a": 137,
+          "b": 137
+        }
+      ]
+    }
+  }
+}

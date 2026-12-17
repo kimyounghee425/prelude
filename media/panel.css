@@ -1,0 +1,37 @@
+/* 색은 VS Code 테마 변수를 따름. 흰(가장 진한) 글자는 함수 제목에만 */
+body {
+  --text: var(--vscode-foreground);
+  --dim: var(--vscode-descriptionForeground);
+  --hi: var(--vscode-editor-foreground);
+  --line: var(--vscode-panel-border, #3334);
+  margin: 0; color: var(--text);
+  font: 13px/1.6 var(--vscode-font-family);
+}
+main { padding: 18px 20px 120px 22px; max-width: 900px; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+code { font: 0.92em var(--vscode-editor-font-family); background: var(--vscode-textCodeBlock-background); padding: 1px 5px; border-radius: 3px; }
+
+.path { margin: 0 0 6px; color: var(--dim); font: 11.5px var(--vscode-editor-font-family); }
+.status, .empty { color: var(--dim); font-size: 12px; margin: 4px 0; }
+h1 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.45; color: var(--hi); }
+.results { margin: 6px 0 0; color: var(--dim); font-size: 12px; }
+.results span { margin-right: 14px; display: inline-block; }
+
+.f { margin-top: 26px; scroll-margin-top: 20px; }
+.f.small { margin-top: 12px; }
+.fh { display: flex; align-items: baseline; gap: 9px; flex-wrap: wrap; cursor: pointer; border-radius: 4px; padding: 1px 4px; margin-left: -4px; }
+.kname { font-size: 14px; font-weight: 600; color: var(--hi); }
+.fname { font: 600 13.5px var(--vscode-editor-font-family); color: var(--hi); }
+.ext { font-size: 11px; color: var(--vscode-textLink-foreground); }
+.does { margin: 2px 0 0; color: var(--dim); font-size: 12.5px; }
+
+.cases { margin-top: 7px; border-left: 1px solid var(--line); }
+.c { display: grid; grid-template-columns: minmax(120px, 44%) 16px 1fr; align-items: baseline; padding: 2px 0 2px 12px; cursor: pointer; border-radius: 0 4px 4px 0; }
+.c .ar { color: var(--dim); }
+.c .sep { color: var(--dim); margin: 0 6px; }
+.c .go { border-bottom: 1px solid var(--dim); }
+.c .go:hover { color: var(--vscode-textLink-foreground); border-color: currentColor; }
+.c.raw { display: block; font: 12px var(--vscode-editor-font-family); color: var(--dim); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+
+.c:hover, .fh:hover { background: var(--vscode-list-hoverBackground); }
+.c.on, .fh.on { background: var(--vscode-list-inactiveSelectionBackground); }

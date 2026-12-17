@@ -1,0 +1,55 @@
+{
+  "_": "LLM 층 (목업에선 손으로 씀). 줄마다 '경우 → 하는 일'. a–b는 근거 원문 줄. to는 넘겨받는 함수, result는 돌려주는 값",
+  "title": "저장된 단계에서 사진 업로드를 다시 시작합니다.",
+  "results": [["ANALYZING", "분석 중"], ["UPLOAD_FAILED", "업로드 실패"], ["RETRY_CANCEL", "취소 다시 시도"]],
+  "funcs": {
+    "resumePhotoUpload": { "cases": [
+      { "when": "올리던 중", "lit": "PUTTING", "to": "resumePutting", "a": 48, "b": 49 },
+      { "when": "시작 요청하던 중", "lit": "STARTING", "to": "resolveStartOutcome", "a": 50, "b": 51 },
+      { "when": "취소하던 중", "lit": "CANCELING", "to": "cancelAndClear", "a": 52, "b": 53 },
+      { "when": "준비 중", "lit": "PREPARING", "then": "오류를 냅니다", "a": 54, "b": 55 } ] },
+    "resumePutting": { "does": "남은 사진을 올리고 분석을 시작합니다.", "cases": [
+      { "when": "사진과 URL의 짝이 안 맞음", "to": "requestCancellation", "a": 68, "b": 71 },
+      { "when": "업로드 실패", "to": "requestCancellation", "a": 76, "b": 78 },
+      { "when": "그 밖 (모두 올림)", "to": "startAnalysis", "a": 80, "b": 82 } ] },
+    "uploadPhotos": { "does": "일꾼 최대 5개가 사진을 한 장씩 이어서 올립니다.", "cases": [
+      { "when": "모두 성공", "then": "true", "a": 108, "b": 108 },
+      { "when": "한 장이라도 실패", "then": "false", "a": 108, "b": 108 } ] },
+    "worker": { "does": "남은 사진을 한 장씩 올립니다.", "cases": [
+      { "when": "남은 사진 없음", "then": "끝냅니다", "a": 98, "b": 98 },
+      { "when": "사진 한 장 실패", "then": "모든 일꾼을 멈춥니다", "a": 100, "b": 103 } ] },
+    "uploadPhoto": { "does": "사진 한 장을 올립니다. 실패하면 한 번 더 올립니다.", "cases": [
+      { "when": "첫 시도 성공", "to": "recordUploaded", "a": 122, "b": 122 },
+      { "when": "실패 원인이 403", "lit": "FORBIDDEN", "then": "재시도에 쓸 URL:", "to": "reissuePhotoUrl", "a": 126, "b": 129 },
+      { "when": "새 URL 없음", "then": "false", "a": 130, "b": 133 },
+      { "when": "재시도 성공", "to": "recordUploaded", "a": 140, "b": 140 },
+      { "when": "그 밖 (재시도도 실패)", "then": "false", "a": 141, "b": 142 } ] },
+    "requestCancellation": { "does": "취소 요청을 기록합니다. 그다음 취소하고 정리를 실행합니다." },
+    "cancelAndClear": { "does": "서버의 분석을 취소하고 로컬 작업을 지웁니다.", "cases": [
+      { "when": "취소 실패", "to": "recoverCancelFailure", "a": 176, "b": 178 },
+      { "when": "그 밖 (취소 성공)", "then": "작업을 지웁니다", "result": "UPLOAD_FAILED", "a": 180, "b": 181 } ] },
+    "recoverCancelFailure": { "does": "취소 오류의 종류로 결과를 정합니다.", "cases": [
+      { "when": "404 (분석이 이미 없음)", "then": "작업을 지웁니다", "result": "UPLOAD_FAILED", "a": 189, "b": 192 },
+      { "when": "409 · 서버 상태", "lit": "UPLOADING", "result": "RETRY_CANCEL", "a": 197, "b": 197 },
+      { "when": "409 · 서버 상태", "lit": "FAILED", "then": "작업을 지웁니다", "result": "UPLOAD_FAILED", "a": 198, "b": 199 },
+      { "when": "409 · 그 밖의 서버 상태", "then": "작업을 지웁니다", "result": "ANALYZING", "a": 198, "b": 199 },
+      { "when": "409 · 상태 조회 실패", "result": "RETRY_CANCEL", "a": 200, "b": 202 },
+      { "when": "그 밖의 오류", "result": "RETRY_CANCEL", "a": 193, "b": 193 } ] },
+    "startAnalysis": { "does": "서버에 분석 시작을 요청합니다.", "cases": [
+      { "when": "요청 성공", "result": "ANALYZING", "a": 216, "b": 216 },
+      { "when": "네트워크 오류", "to": "resolveStartOutcome", "a": 212, "b": 212 },
+      { "when": "그 밖의 오류", "then": "오류를 그대로 냅니다", "a": 213, "b": 213 } ] },
+    "resolveStartOutcome": { "does": "서버의 분석 상태로 결과를 정합니다.", "cases": [
+      { "when": "서버 상태", "lit": "UPLOADING", "then": "분석 시작을 다시 요청합니다", "result": "ANALYZING", "a": 224, "b": 227 },
+      { "when": "서버 상태", "lit": "FAILED", "then": "작업을 지웁니다", "result": "UPLOAD_FAILED", "a": 230, "b": 231 },
+      { "when": "그 밖의 서버 상태", "result": "ANALYZING", "a": 229, "b": 229 } ] },
+    "findPendingPhotos": { "does": "아직 올리지 않은 사진과 URL을 찾습니다.", "cases": [
+      { "when": "사진 ID 없음", "then": "null", "a": 250, "b": 250 },
+      { "when": "이미 올린 사진", "then": "건너뜁니다", "a": 251, "b": 251 },
+      { "when": "URL 없음", "then": "null", "a": 254, "b": 254 },
+      { "when": "그 밖", "then": "올릴 사진 목록", "a": 263, "b": 263 } ] },
+    "analysisIdOf": { "cases": [
+      { "when": "분석 ID 없음", "then": "오류를 냅니다", "a": 271, "b": 271 },
+      { "when": "그 밖", "then": "분석 ID", "a": 272, "b": 272 } ] }
+  }
+}

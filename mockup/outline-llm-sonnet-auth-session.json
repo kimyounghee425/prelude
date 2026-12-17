@@ -1,0 +1,134 @@
+{
+  "title": "로그인 세션을 저장하고 갱신하고 끝냅니다",
+  "results": [],
+  "names": {
+    "saveTokens": "토큰 저장",
+    "clearSession": "세션 지우기",
+    "isRetryable": "재시도 가능 여부",
+    "requestNewTokens": "새 토큰 요청",
+    "refreshAccessToken": "접근 토큰 갱신",
+    "trackLogin": "로그인 기록",
+    "formatAppleName": "애플 이름 만들기",
+    "loginWithApple": "애플 로그인",
+    "loginWithKakao": "카카오 로그인",
+    "getAccessToken": "접근 토큰 얻기",
+    "unregisterPushNotificationSafely": "푸시 해제",
+    "logout": "로그아웃",
+    "withdraw": "회원 탈퇴"
+  },
+  "funcs": {
+    "saveTokens": {
+      "does": "새 토큰을 기기와 메모리에 저장합니다."
+    },
+    "clearSession": {
+      "does": "메모리와 기기의 토큰을 지웁니다."
+    },
+    "isRetryable": {
+      "does": "네트워크 오류나 서버 오류인지 판단합니다."
+    },
+    "requestNewTokens": {
+      "does": "새 토큰을 요청하고 실패하면 한 번 더 합니다.",
+      "cases": [
+        {
+          "when": "첫 시도 성공",
+          "then": "새 토큰을 돌려줍니다",
+          "a": 40,
+          "b": 40
+        },
+        {
+          "when": "재시도 불가 오류",
+          "then": "오류를 던집니다",
+          "a": 41,
+          "b": 42
+        },
+        {
+          "when": "재시도 가능 오류",
+          "then": "한 번 더 요청합니다",
+          "a": 43,
+          "b": 43
+        }
+      ]
+    },
+    "refreshAccessToken": {
+      "does": "저장된 토큰으로 접근 토큰을 새로 받습니다.",
+      "cases": [
+        {
+          "when": "저장된 토큰 없음",
+          "then": "null",
+          "a": 49,
+          "b": 49
+        },
+        {
+          "when": "갱신 성공",
+          "then": "토큰을 저장하고 돌려줍니다",
+          "to": "saveTokens",
+          "a": 51,
+          "b": 54
+        },
+        {
+          "when": "그 밖의 오류",
+          "then": "오류를 던집니다",
+          "a": 55,
+          "b": 56
+        },
+        {
+          "when": "세션 만료",
+          "lit": "AUTH-002",
+          "then": "null",
+          "to": "clearSession",
+          "a": 58,
+          "b": 59
+        }
+      ]
+    },
+    "trackLogin": {
+      "does": "로그인 시작과 결과를 분석에 기록합니다.",
+      "cases": [
+        {
+          "when": "로그인 성공 또는 취소",
+          "then": "결과를 기록하고 돌려줍니다",
+          "a": 67,
+          "b": 70
+        },
+        {
+          "when": "로그인 실패",
+          "then": "실패를 기록하고 오류를 던집니다",
+          "a": 71,
+          "b": 78
+        }
+      ]
+    },
+    "formatAppleName": {
+      "does": "애플이 준 성과 이름을 한 문자열로 합칩니다."
+    },
+    "loginWithApple": {},
+    "loginWithKakao": {},
+    "getAccessToken": {
+      "does": "쓸 수 있는 접근 토큰을 돌려줍니다.",
+      "cases": [
+        {
+          "when": "토큰이 아직 유효",
+          "then": "저장된 토큰을 돌려줍니다",
+          "a": 125,
+          "b": 127
+        },
+        {
+          "when": "그 밖",
+          "then": "갱신 요청 하나를 함께 씁니다",
+          "to": "refreshAccessToken",
+          "a": 129,
+          "b": 132
+        }
+      ]
+    },
+    "unregisterPushNotificationSafely": {
+      "does": "푸시 알림을 해제하고 실패는 기록만 합니다."
+    },
+    "logout": {
+      "does": "서버 세션을 끊고 기기 세션을 지웁니다."
+    },
+    "withdraw": {
+      "does": "계정을 지우고 기기 세션을 지웁니다."
+    }
+  }
+}

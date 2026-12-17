@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>code-layer 간략 목업</title>
+<style>
+  :root {
+    --bg: #1e1e1e; --bar: #252526; --line: #2f2f2f; --band: #262626;
+    --text: #d4d4d4; --dim: #8a8a8a; --hi: #ffffff; --accent: #4f9cf9;
+    --ui: -apple-system, "Pretendard", "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 13.5px/1.6 var(--ui); display: grid; grid-template-rows: 34px 1fr; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+
+  header { position: sticky; top: 0; z-index: 3; height: 34px; background: var(--bar); border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 12px; padding: 0 14px; }
+  header .repo { color: var(--dim); font-size: 12px; }
+  header .tab { font: 12.5px var(--mono); }
+  header #toggle { margin-left: auto; font-size: 12px; color: var(--dim); border: 1px solid var(--line); border-radius: 5px; padding: 1px 12px; }
+  header #toggle[aria-pressed="true"] { color: var(--hi); background: #3a3a3a; }
+
+  /* 왼쪽 해석, 오른쪽 원문. 각자 스크롤 */
+  main { display: grid; grid-template-columns: minmax(420px, 46%) 1fr; min-height: 0; }
+  #story { overflow: auto; padding: 24px 24px 120px 32px; }
+  #source { overflow: auto; padding: 10px 0 120px; border-left: 1px solid var(--line); background: #1b1b1b; }
+  body.solo main { grid-template-columns: 1fr; }
+  body.solo #source { display: none; }
+  body.solo #story { max-width: 860px; }
+  .ln.on { background: #264f78; }
+  .ln.soft { background: #2a2d2e; }
+  .c.on, .fh.on { background: #264f78 !important; }
+
+  h1 { margin: 0; font: 600 17px/1.45 var(--ui); color: var(--hi); }
+  .results { margin: 6px 0 0; color: var(--dim); font-size: 12.5px; }
+  .results span { margin-right: 14px; display: inline-block; }
+  code { font: 12px var(--mono); color: var(--text); background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 3px; }
+
+  .f { margin-top: 30px; scroll-margin-top: 48px; }
+  .f.small { margin-top: 14px; }
+  .fh { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; cursor: pointer; }
+  .kname { font: 600 15px var(--ui); color: var(--hi); }
+  .fname { font: 600 14.5px var(--mono); color: var(--hi); }
+  .ext { font-size: 11.5px; color: var(--accent); }
+  .does { margin: 2px 0 0; color: var(--dim); font-size: 12.5px; }
+
+  .cases { margin-top: 8px; border-left: 1px solid var(--line); }
+  .c { display: grid; grid-template-columns: minmax(150px, 44%) 18px 1fr; align-items: baseline; padding: 3px 0 3px 14px; cursor: pointer; border-radius: 0 4px 4px 0; }
+  .c:hover, .fh:hover { background: var(--band); }
+  .c .ar { color: var(--dim); }
+  .c .go { color: var(--text); border-bottom: 1px solid #4a4a4a; }
+  .c .go:hover { color: var(--hi); border-color: var(--accent); }
+  .c .sep { color: var(--dim); margin: 0 6px; }
+  .c.raw { display: block; font: 12.5px var(--mono); color: var(--dim); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+
+  .peek { margin: 4px 0 8px 14px; background: #161616; border: 1px solid var(--line); border-radius: 4px; padding: 6px 0; overflow-x: auto; }
+  .ln { cursor: pointer; display: grid; grid-template-columns: 48px 1fr; font: 12.5px/1.55 var(--mono); white-space: pre; }
+  .ln i { font-style: normal; text-align: right; padding-right: 14px; color: #5c5c5c; user-select: none; }
+  .t-cm { color: #6a9955; } .t-s { color: #ce9178; } .t-n { color: #b5cea8; }
+  .t-k { color: #569cd6; } .t-c { color: #c586c0; } .t-f { color: #dcdcaa; }
+  .t-t { color: #4ec9b0; } .t-v { color: #9cdcfe; } .t-K { color: #4fc1ff; }
+  @keyframes flash { from { background: #264f78; } to { background: transparent; } }
+  .f.hit { animation: flash 1.2s ease-out; }
+</style>
+</head>
+<body>
+<header>
+  <span class="repo" id="repo"></span><span class="tab" id="tab"></span>
+  <button id="toggle" aria-pressed="true">원문 나란히</button>
+</header>
+<main><section id="story"></section><section id="source"></section></main>
+
+<script type="application/json" id="data">__DATA__</script>
+<script type="application/json" id="glossary">__GLOSSARY__</script>
+<script type="text/plain" id="src">__SRC__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const G = JSON.parse(document.getElementById('glossary').textContent);
+const O = D.outline;
+const SRC = document.getElementById('src').textContent.replace(/\n$/, '').split('\n');
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const ko = n => O.names?.[n] ?? G.words[n];
+// ponytail: 정규식 색칠 (VS Code Dark+ 색). 목업용, 실제 플러그인에선 에디터가 칠함
+const CTRL = new Set('import from export return if else switch case default break continue for of in while try catch finally throw await as'.split(' '));
+const KW = new Set('const let var function async new type interface extends typeof instanceof void null undefined true false this class'.split(' '));
+const HL = (() => {
+  const text = SRC.join('\n');
+  const re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|(\b\d[\d_.]*\b)|([A-Za-z_$][\w$]*)|([\s\S])/g;
+  let out = '', m;
+  const wrap = (cls, s) => s.split('\n').map(p => `<span class="t-${cls}">${esc(p)}</span>`).join('\n');
+  while ((m = re.exec(text))) {
+    if (m[1]) out += wrap('cm', m[1]);
+    else if (m[2]) out += wrap('s', m[2]);
+    else if (m[3]) out += wrap('n', m[3]);
+    else if (m[4]) {
+      const w = m[4];
+      const cls = CTRL.has(w) ? 'c' : KW.has(w) ? 'k' : /^\s*\(/.test(text.slice(re.lastIndex, re.lastIndex + 8)) ? 'f'
+        : /^[A-Z][A-Z0-9_]+$/.test(w) ? 'K' : /^[A-Z]/.test(w) ? 't' : 'v';
+      out += wrap(cls, w);
+    } else out += esc(m[5]);
+  }
+  return out.split('\n');
+})();
+const srcLines =(a, b) => SRC.slice(a - 1, b).map((l, i) => `<div class="ln" data-n="${a + i}"><i>${a + i}</i><span>${HL[a - 1 + i]}</span></div>`).join('');
+
+document.getElementById('repo').textContent = D.repo;
+document.getElementById('tab').textContent = D.file.split('/').pop();
+
+// 뼈대(함수 전체, 원문 순서)는 코드에서. 문장은 LLM 층에서
+function caseRow(c, f) {
+  // 대조에 실패한 줄은 문장 대신 원문 줄을 그대로 보임
+  if (c.bad) return `<div class="c raw" data-a="${c.a}" data-b="${c.b}">${esc(SRC[c.a - 1].trim())}</div>`;
+  const parts = [];
+  if (c.then) parts.push(esc(c.then));
+  if (c.to) parts.push(`<button class="go" data-go="${c.to}">${esc(ko(c.to) || c.to)}</button>`);
+  let then = parts.join('<span class="sep">·</span>');
+  if (c.result) then += (then ? '<span class="sep">·</span>' : '') + `<code>${c.result}</code>`;
+  return `<div class="c" data-a="${c.a}" data-b="${c.b}"><span>${esc(c.when)}${c.lit ? ` <code>'${c.lit}'</code>` : ''}</span><span class="ar">→</span><span>${then}</span></div>`;
+}
+let html = `<h1>${esc(O.title)}</h1><p class="results">${O.results.map(([v, t]) => `<span><code>${v}</code> ${esc(t)}</span>`).join('')}</p>`;
+for (const f of D.funcs) {
+  const o = O.funcs[f.name] || {};
+  const rows = (o.cases || []).map(c => caseRow(c, f)).concat(
+    (f.uncovered || []).map(l => `<div class="c raw" data-a="${l}" data-b="${l}">${esc(SRC[l - 1].trim())}</div>`));
+  html += `<div class="f ${rows.length || o.does ? '' : 'small'}" id="f-${f.name}">
+    <div class="fh" data-a="${f.a}" data-b="${f.b}">${ko(f.name) ? `<span class="kname">${esc(ko(f.name))}</span>` : ''}<span class="fname">${f.name}</span>${f.exported ? '<span class="ext">밖에서 부름</span>' : ''}</div>
+    ${o.does ? `<p class="does">${esc(o.does)}</p>` : ''}
+    ${rows.length ? `<div class="cases">${rows.join('')}</div>` : ''}</div>`;
+}
+const story = document.getElementById('story');
+story.innerHTML = html;
+document.getElementById('source').innerHTML = srcLines(1, SRC.length);
+
+const source = document.getElementById('source');
+document.getElementById('toggle').onclick = e => {
+  const solo = document.body.classList.toggle('solo');
+  e.target.setAttribute('aria-pressed', !solo);
+};
+const lineEl = n => source.querySelector(`[data-n="${n}"]`);
+function paintSrc(a, b, cls) {
+  source.querySelectorAll('.' + cls).forEach(x => x.classList.remove(cls));
+  for (let n = a; n <= b; n++) lineEl(n)?.classList.add(cls);
+}
+// 해석 줄 → 원문: 올리면 옅게, 누르면 진하게 표시하고 그 줄로 이동
+function pick(row) {
+  story.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+  row.classList.add('on');
+  const a = +row.dataset.a, b = +row.dataset.b;
+  paintSrc(a, b, 'on');
+  lineEl(a)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+story.onmouseover = e => { const row = e.target.closest('.c, .fh'); if (row) paintSrc(+row.dataset.a, +row.dataset.b, 'soft'); };
+story.onmouseleave = () => paintSrc(0, -1, 'soft');
+story.onclick = e => {
+  const go = e.target.closest('[data-go]');
+  const row = go ? document.querySelector(`#f-${go.dataset.go} .fh`) : e.target.closest('.c, .fh');
+  if (!row) return;
+  if (go) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  pick(row);
+};
+// 원문 줄 → 해석: 그 줄을 품은 가장 좁은 해석 줄을 표시
+source.onclick = e => {
+  const ln = e.target.closest('.ln');
+  if (!ln) return;
+  const n = +ln.dataset.n;
+  const row = [...story.querySelectorAll('.c, .fh')].filter(r => +r.dataset.a <= n && n <= +r.dataset.b)
+    .sort((x, y) => (x.dataset.b - x.dataset.a) - (y.dataset.b - y.dataset.a))[0];
+  if (!row) return;
+  story.querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+  row.classList.add('on');
+  paintSrc(+row.dataset.a, +row.dataset.b, 'on');
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "code-layer",
+  "displayName": "Code Layer",
+  "description": "처음 보는 코드 파일 옆에 한국어 해설을 띄웁니다",
+  "version": "0.0.1",
+  "private": true,
+  "engines": { "vscode": "^1.90.0" },
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "codeLayer.open", "title": "이 파일 해설 열기", "category": "Code Layer" }
+    ]
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "watch": "tsc -p . -w",
+    "skeleton": "node out/cli.js"
+  },
+  "dependencies": {
+    "typescript": "5.9.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "1.90.0"
+  }
+}
