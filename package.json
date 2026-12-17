@@ -11,6 +11,12 @@
     "commands": [
       { "command": "codeLayer.open", "title": "이 파일 해설 열기", "category": "Code Layer" }
     ],
+    "viewsContainers": {
+      "secondarySidebar": [{ "id": "codeLayer", "title": "Code Layer", "icon": "media/icon.svg" }]
+    },
+    "views": {
+      "codeLayer": [{ "type": "webview", "id": "codeLayer.view", "name": "해설" }]
+    },
     "configuration": {
       "title": "Code Layer",
       "properties": {

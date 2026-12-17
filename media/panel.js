@@ -17,6 +17,7 @@ window.addEventListener('message', ({ data: m }) => {
   if (m.type === 'providers') { pv = m; renderBar(); }
   if (m.type === 'links') { links = m; if (S) render(); }
   if (m.type === 'cursor') mark(m.line);
+  if (m.type === 'empty') story.innerHTML = `<p class="empty">${esc(m.text)}</p>`;
 });
 vscode.postMessage({ type: 'ready' });
 
@@ -34,8 +35,7 @@ function toggleBar() {
 
 function renderBar() {
   if (!S?.ai) return;
-  let h = S.back ? `<button class="back" data-act="back">← ${esc(S.back)}</button>` : '';
-  h += `<button class="ai" data-act="toggle">${esc(S.ai.label)} · ${esc(S.ai.model)} <span class="caret">${barOpen ? '▴' : '▾'}</span></button>`;
+  let h = `<button class="ai" data-act="toggle">${esc(S.ai.label)} · ${esc(S.ai.model)} <span class="caret">${barOpen ? '▴' : '▾'}</span></button>`;
   if (barOpen) {
     h += !pv ? '<p class="pv-wait">연결 확인 중…</p>' : `<ul class="pv">${pv.items.map((p) => {
       const cur = p.id === pv.current;
@@ -52,7 +52,6 @@ bar.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
   if (b.dataset.act === 'toggle') return toggleBar();
-  if (b.dataset.act === 'back') return vscode.postMessage({ type: 'back' });
   vscode.postMessage({ type: b.dataset.act, id: b.dataset.id });
   if (b.dataset.act === 'use') { barOpen = false; renderBar(); }
 });

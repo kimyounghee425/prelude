@@ -51,7 +51,6 @@ h1 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.45; color: v
 .reflist .rp { color: var(--vscode-textLink-foreground); font-family: var(--vscode-editor-font-family); white-space: nowrap; }
 .reflist .rt { color: var(--dim); font-family: var(--vscode-editor-font-family); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .c .go.far { font-family: var(--vscode-editor-font-family); font-size: 0.92em; }
-#bar .back { color: var(--vscode-textLink-foreground); margin-right: 14px; }
 .does { margin: 2px 0 0; color: var(--dim); font-size: 12.5px; }
 
 .cases { margin-top: 7px; border-left: 1px solid var(--line); }

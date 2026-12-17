@@ -6,7 +6,9 @@ import { explain, PROMPT_VERSION, type View } from './core/outline';
 import { findBin, PROVIDERS, type ProviderId } from './core/providers';
 import { skeleton, supported } from './core/skeleton';
 
-let panel: vscode.WebviewPanel | undefined;
+// 오른쪽 보조 사이드바의 webview (Codex·Claude 익스텐션과 같은 자리)
+// ponytail: secondarySidebar만 씀. 이를 모르는 옛 VS Code용 activitybar 대체는 필요해지면 추가
+let panel: vscode.WebviewView | undefined;
 let doc: vscode.TextDocument | undefined;
 let last: unknown; // 웹뷰가 준비되기 전에 보낸 화면을 다시 보내려고 보관
 let hl: vscode.TextEditorDecorationType;
@@ -14,7 +16,6 @@ let cacheDir = '';
 let timer: NodeJS.Timeout | undefined;
 const pending = new Map<string, Promise<View>>(); // 같은 파일을 두 번 부르지 않게
 let links: unknown; // import 하는 곳·테스트 (늦게 도착)
-const history: { uri: vscode.Uri; line: number }[] = []; // 돌아가기
 let nextDelay: number | undefined; // 직접 눌러서 간 파일은 기다리지 않고 바로 만듦
 
 const cfg = () => vscode.workspace.getConfiguration('codeLayer');
@@ -36,14 +37,15 @@ export function activate(ctx: vscode.ExtensionContext) {
   });
   ctx.subscriptions.push(
     hl,
-    vscode.commands.registerCommand('codeLayer.open', () => open(ctx)),
+    vscode.window.registerWebviewViewProvider('codeLayer.view', { resolveWebviewView: (v) => resolve(ctx, v) }, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.commands.registerCommand('codeLayer.open', () => vscode.commands.executeCommand('codeLayer.view.focus')),
     // 다른 파일로 가면 패널도 따라감. 탭을 훑고 지나갈 땐 부르지 않게 잠깐 기다림
     vscode.window.onDidChangeActiveTextEditor((e) => {
-      if (!panel || !e || !supported(e.document.fileName)) return;
+      if (!panel?.visible || !e || !supported(e.document.fileName)) return;
       show(e.document, nextDelay ?? 1500);
       nextDelay = undefined;
     }),
-    vscode.workspace.onDidSaveTextDocument((d) => { if (panel && d === doc) show(d); }),
+    vscode.workspace.onDidSaveTextDocument((d) => { if (panel?.visible && d === doc) show(d); }),
     vscode.workspace.onDidChangeConfiguration((e) => { if (panel && doc && e.affectsConfiguration('codeLayer')) show(doc); }),
     // 에디터 커서 → 패널의 해당 줄 강조
     vscode.window.onDidChangeTextEditorSelection((e) => {
@@ -54,22 +56,22 @@ export function activate(ctx: vscode.ExtensionContext) {
   );
 }
 
-function open(ctx: vscode.ExtensionContext) {
-  const ed = vscode.window.activeTextEditor;
-  if (!ed || !supported(ed.document.fileName)) {
-    vscode.window.showInformationMessage('JS/TS 파일을 연 상태에서 실행하세요.');
-    return;
-  }
-  if (panel) panel.reveal(vscode.ViewColumn.Beside, true);
-  else {
-    const media = vscode.Uri.joinPath(ctx.extensionUri, 'media');
-    panel = vscode.window.createWebviewPanel('codeLayer', '해설', { viewColumn: vscode.ViewColumn.Beside, preserveFocus: true },
-      { enableScripts: true, retainContextWhenHidden: true, localResourceRoots: [media] });
-    panel.webview.html = html(panel.webview, media);
-    panel.onDidDispose(() => { panel = undefined; doc = undefined; });
-    panel.webview.onDidReceiveMessage(onMessage);
-  }
-  show(ed.document);
+function resolve(ctx: vscode.ExtensionContext, v: vscode.WebviewView) {
+  panel = v;
+  const media = vscode.Uri.joinPath(ctx.extensionUri, 'media');
+  v.webview.options = { enableScripts: true, localResourceRoots: [media] };
+  v.webview.html = html(v.webview, media);
+  v.webview.onDidReceiveMessage(onMessage);
+  v.onDidDispose(() => { panel = undefined; doc = undefined; });
+  // 사이드바를 열면 지금 보고 있는 파일을 그림. 닫혀 있는 동안 바뀐 파일도 이때 따라감
+  v.onDidChangeVisibility(() => { if (v.visible) showActive(); });
+  showActive();
+}
+
+function showActive() {
+  const ed = vscode.window.activeTextEditor ?? vscode.window.visibleTextEditors.find((e) => supported(e.document.fileName));
+  if (ed && supported(ed.document.fileName)) { if (ed.document !== doc) show(ed.document); }
+  else if (!doc) panel?.webview.postMessage({ type: 'empty', text: 'JS/TS 파일을 열면 여기에 해설이 나옵니다.' });
 }
 
 // 캐시 키: 파일 내용 + 프롬프트 버전 + 어느 AI·모델로 만들었는지
@@ -121,12 +123,8 @@ async function findLinks(d: vscode.TextDocument) {
   return { type: 'links', refs, tests };
 }
 
-// 다른 파일로 이동: 지금 위치를 돌아가기에 쌓고, 열린 파일은 바로 해설을 만듦
-async function navigate(uri: vscode.Uri, line: number, push = true) {
-  if (push && doc) {
-    const ed = vscode.window.visibleTextEditors.find((e) => e.document === doc);
-    history.push({ uri: doc.uri, line: ed?.selection.active.line ?? 0 });
-  }
+// 다른 파일로 이동하고 바로 해설을 만듦. 돌아가기는 VS Code 뒤로 가기(⌃-)에 맡김
+async function navigate(uri: vscode.Uri, line: number) {
   const column = vscode.window.visibleTextEditors.find((e) => e.document === doc)?.viewColumn ?? vscode.ViewColumn.One;
   nextDelay = 0;
   const ed = await vscode.window.showTextDocument(uri, { viewColumn: column, preserveFocus: true });
@@ -188,10 +186,9 @@ function post(d: vscode.TextDocument, text: string, view: View | null, status: s
     lines: text.split('\n'),
     fns: skeleton(text, d.fileName),
     view, status, failed, ai: ai(),
-    back: history.length ? path.basename(history[history.length - 1].uri.fsPath) : null,
   };
   if (!panel) return;
-  panel.title = `해설 · ${d.uri.path.split('/').pop()}`;
+  panel.description = d.uri.path.split('/').pop();
   panel.webview.postMessage(last);
 }
 
@@ -210,7 +207,6 @@ async function onMessage(m: { type: string; a?: number; b?: number; id?: Provide
   if (m.type === 'ready' && last) { panel?.webview.postMessage(last); if (links) panel?.webview.postMessage(links); return; }
   if (m.type === 'open' && m.path) return navigate(vscode.Uri.file(m.path), (m.line ?? 1) - 1);
   if (m.type === 'goto' && m.name) return gotoDefinition(m.name, m.a!, m.b!);
-  if (m.type === 'back') { const h = history.pop(); if (h) return navigate(h.uri, h.line, false); return; }
   if (m.type === 'providers') return providers();
   if (m.type === 'use' && m.id) return cfg().update('provider', m.id, vscode.ConfigurationTarget.Global);
   if (m.type === 'install' && m.id) return vscode.env.openExternal(vscode.Uri.parse(INSTALL[m.id]));

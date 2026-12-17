@@ -3,5 +3,5 @@ out/
 *.vsix
 # 목업 결과물: 원문 코드를 통째로 품고 있음 (회사 코드 포함)
 /*.html
-# teams.py(회사 코드) 식별자 용어집
+# 외부 코드에서 뽑은 식별자 용어집
 mockup/glossary.json
