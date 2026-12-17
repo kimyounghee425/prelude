@@ -29,7 +29,7 @@ function render() {
 
   let h = `<p class="path">${esc(file)}</p>`;
   if (V) h += `<h1>${esc(V.title)}</h1>${V.results.length ? `<p class="results">${V.results.map(([v, t]) => `<span><code>${esc(v)}</code> ${esc(t)}</span>`).join('')}</p>` : ''}`;
-  else h += `<p class="status">뼈대만 표시 중</p>`;
+  if (S.status) h += `<p class="status ${V ? '' : 'wait'}">${esc(S.status)}</p>`;
   if (!fns.length) h += `<p class="empty">함수가 없습니다.</p>`;
 
   for (const f of fns) {

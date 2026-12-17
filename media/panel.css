@@ -13,6 +13,8 @@ code { font: 0.92em var(--vscode-editor-font-family); background: var(--vscode-t
 
 .path { margin: 0 0 6px; color: var(--dim); font: 11.5px var(--vscode-editor-font-family); }
 .status, .empty { color: var(--dim); font-size: 12px; margin: 4px 0; }
+.status.wait { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
 h1 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.45; color: var(--hi); }
 .results { margin: 6px 0 0; color: var(--dim); font-size: 12px; }
 .results span { margin-right: 14px; display: inline-block; }
@@ -34,4 +36,4 @@ h1 { margin: 0; font-size: 15.5px; font-weight: 600; line-height: 1.45; color: v
 .c.raw { display: block; font: 12px var(--vscode-editor-font-family); color: var(--dim); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
 
 .c:hover, .fh:hover { background: var(--vscode-list-hoverBackground); }
-.c.on, .fh.on { background: var(--vscode-list-inactiveSelectionBackground); }
+.c.on, .fh.on { background: rgba(0, 122, 204, 0.22); box-shadow: inset 3px 0 0 var(--vscode-focusBorder); }

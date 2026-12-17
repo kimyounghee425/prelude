@@ -10,7 +10,14 @@
   "contributes": {
     "commands": [
       { "command": "codeLayer.open", "title": "이 파일 해설 열기", "category": "Code Layer" }
-    ]
+    ],
+    "configuration": {
+      "title": "Code Layer",
+      "properties": {
+        "codeLayer.model": { "type": "string", "default": "sonnet", "description": "해설을 쓸 Claude 모델 (sonnet, opus 등)" },
+        "codeLayer.claudePath": { "type": "string", "default": "", "description": "claude 명령 경로. 비우면 로그인 셸에서 찾습니다" }
+      }
+    }
   },
   "scripts": {
     "build": "tsc -p .",
