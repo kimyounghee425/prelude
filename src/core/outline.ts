@@ -1,7 +1,7 @@
 // LLM 해설: 프롬프트, 출력 모양, 대조(틀리면 한 번 재호출)
 import type { Fn } from './skeleton';
 
-export const PROMPT_VERSION = 1;
+export const PROMPT_VERSION = 3;
 
 export const SYSTEM = `너는 처음 보는 코드 파일을 빨리 파악하게 돕는 해설을 쓴다. 읽는 사람은 코드를 거의 직접 읽지 않는 개발자다. 원문은 바로 옆에 열려 있으니 자세한 내용은 원문이 맡는다. 너는 짧게 쓴다.
 
@@ -22,7 +22,7 @@ export const SYSTEM = `너는 처음 보는 코드 파일을 빨리 파악하게
   - cases: 한 줄에 "경우 → 하는 일" 하나.
     - when: 경우. 명사구로 12자 이하 ("첫 시도 성공", "404 오류"). 부정형("409가 아님") 대신 "그 밖의 오류"처럼 쓴다. 조건에 안 걸린 기본 경로는 "그 밖"으로 시작한다.
     - lit: 경우가 특정 문자열 값이면 그 값 (따옴표 없이). 아니면 빈 문자열.
-    - to: 이 경우 실행을 넘겨받는 이 파일 안의 함수 이름. 없으면 빈 문자열.
+    - to: 이 경우 실행을 넘겨받는 함수. 이 파일 안의 함수면 그 이름. 이 프로젝트의 다른 파일(./, ../, @/, ~/ 경로)에서 import한 함수나 메서드면 원문에 쓰인 글자 그대로 ("photoUploadService.resume"). 그 글자는 a~b 줄 안에 있어야 한다. 라이브러리(react, expo-router 등 패키지)에서 가져온 것은 쓰지 않는다. 없으면 빈 문자열.
     - result: 이 경우 돌려주는 결과 값 (results에 있는 값). 없으면 빈 문자열.
     - then: 하는 일. 15자 이하 동사구 ("작업을 지웁니다") 또는 돌려주는 값 그대로 ("false", "null"). to나 result가 이미 말하는 내용은 다시 쓰지 않는다. to나 result만으로 충분하면 빈 문자열.
     - a, b: 이 줄의 근거가 되는 원문 줄 범위. 함수 범위 안이어야 한다.
@@ -58,8 +58,27 @@ export interface View {
 export type Ask = (prompt: string) => Promise<unknown>;
 
 // 대조: 빠진 함수, 안 덮인 return/throw와 조건, 함수 밖 줄, 없는 함수 이름
-export function check(o: Raw, fns: Fn[]): string[] {
+// 프로젝트 안 경로에서 import한 이름들. 패키지(react, expo-router…)는 제외
+// ponytail: './', '@/', '~/', '#' 로 시작하는 경로만 프로젝트로 봄. 모노레포 내부 패키지(@scope/pkg)는 빠짐
+export function localImports(text: string): Set<string> {
+  const names = new Set<string>();
+  for (const [, clause, spec] of text.matchAll(/import\s+(?:type\s+)?([\s\S]*?)\s+from\s+['"]([^'"]+)['"]/g)) {
+    if (!/^(\.|@\/|~\/|#)/.test(spec)) continue;
+    const braces = clause.match(/\{([\s\S]*)\}/)?.[1] ?? '';
+    for (const part of braces.split(',')) {
+      const n = part.replace(/^\s*type\s+/, '').split(/\s+as\s+/).pop()!.trim();
+      if (n) names.add(n);
+    }
+    const head = clause.replace(/\{[\s\S]*\}/, '').replace(/\*\s+as\s+/, '').split(',').map((x) => x.trim()).filter(Boolean);
+    head.forEach((n) => names.add(n));
+  }
+  return names;
+}
+
+export function check(o: Raw, fns: Fn[], text: string): string[] {
   const errs: string[] = [];
+  const lines = text.split('\n');
+  const local = localImports(text);
   for (const f of fns) {
     const g = o.funcs.find((x) => x.name === f.name);
     if (!g) { errs.push(`함수 ${f.name}가 빠짐`); continue; }
@@ -72,7 +91,10 @@ export function check(o: Raw, fns: Fn[]): string[] {
     for (const c of cs) {
       if (c.a < f.a || c.b > f.b || c.a > c.b) errs.push(`${f.name}: case "${c.when}"의 줄 ${c.a}-${c.b}가 함수 범위 ${f.a}-${f.b} 밖`);
       if (!c.then && !c.to && !c.result) errs.push(`${f.name}: case "${c.when}"의 하는 일(then, to, result)이 모두 비어 있음`);
-      if (c.to && !fns.some((x) => x.name === c.to)) errs.push(`${f.name}: case "${c.when}"의 to "${c.to}"는 이 파일에 없는 함수`);
+      if (c.to && !fns.some((x) => x.name === c.to)) {
+        if (!local.has(c.to.split('.')[0])) errs.push(`${f.name}: case "${c.when}"의 to "${c.to}"는 이 파일 함수도, 프로젝트에서 import한 이름도 아님 (라이브러리면 빈 문자열)`);
+        else if (!lines.slice(c.a - 1, c.b).join('\n').includes(c.to)) errs.push(`${f.name}: case "${c.when}"의 to "${c.to}"가 ${c.a}-${c.b}줄에 없음`);
+      }
     }
   }
   return errs;
@@ -94,10 +116,10 @@ export async function explain(file: string, text: string, fns: Fn[], ask: Ask): 
   const bones = fns.map((f) => ({ name: f.name, lines: `${f.a}-${f.b}`, exits: f.exits, branches: f.branches, exported: f.exported }));
   const base = `뼈대 (코드에서 추출):\n${JSON.stringify(bones)}\n\n원문 ${file} (줄 번호 붙음):\n${numbered}`;
   let o = (await ask(base)) as Raw;
-  let errors = check(o, fns);
+  let errors = check(o, fns, text);
   if (errors.length) {
     o = (await ask(`${base}\n\n이전 답:\n${JSON.stringify(o)}\n\n이전 답의 오류. 고친 전체 답을 다시 써라:\n- ${errors.join('\n- ')}`)) as Raw;
-    errors = check(o, fns);
+    errors = check(o, fns, text);
   }
   return { view: toView(o), errors };
 }

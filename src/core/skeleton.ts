@@ -9,6 +9,7 @@ export interface Fn {
   exported: boolean;
   exits: number[];
   branches: number[];
+  at?: [number, number]; // 이름 위치 (0부터 센 줄, 칸). 참조 찾기용
 }
 
 const kindOf = (file: string) =>
@@ -28,7 +29,7 @@ export function skeleton(text: string, file: string): Fn[] {
   const hasBody = (n: ts.Node | undefined): n is FnNode => !!n && ts.isFunctionLike(n) && !!(n as ts.FunctionLikeDeclaration).body;
 
   // 함수로 칠 것: 맨 위 함수/화살표 const, 그 안의 블록 본문 함수, 컴포넌트가 훅에 넘긴 함수
-  const cards: { fn: FnNode; name: string; parent: string | null; stmt: ts.Statement }[] = [];
+  const cards: { fn: FnNode; name: string; parent: string | null; stmt: ts.Statement; id?: ts.Node }[] = [];
   const collect = (stmts: readonly ts.Statement[], parent: string | null) => {
     for (const s of stmts) {
       const decl = ts.isVariableStatement(s) && s.declarationList.declarations.length === 1 ? s.declarationList.declarations[0] : null;
@@ -43,11 +44,12 @@ export function skeleton(text: string, file: string): Fn[] {
       }
       let fn: FnNode | null = null;
       let name = '';
-      if (ts.isFunctionDeclaration(s) && s.body) [fn, name] = [s as FnNode, s.name?.text ?? 'default'];
+      let id: ts.Node | undefined;
+      if (ts.isFunctionDeclaration(s) && s.body) [fn, name, id] = [s as FnNode, s.name?.text ?? 'default', s.name];
       const init = decl?.initializer && skip(decl.initializer);
-      if (init && hasBody(init) && (!parent || ts.isBlock(init.body))) [fn, name] = [init, decl!.name.getText(sf)];
+      if (init && hasBody(init) && (!parent || ts.isBlock(init.body))) [fn, name, id] = [init, decl!.name.getText(sf), decl!.name];
       if (!fn) continue;
-      cards.push({ fn, name, parent, stmt: s });
+      cards.push({ fn, name, parent, stmt: s, id });
       if (ts.isBlock(fn.body)) collect(fn.body.statements, name);
     }
   };
@@ -57,7 +59,7 @@ export function skeleton(text: string, file: string): Fn[] {
   // ponytail: 호출을 고르는 삼항만 갈래로 셈. 값만 고르는 삼항(로그 문구 등)은 제외
   const hasCall = (x: ts.Node): boolean => ts.isCallExpression(x) || !!ts.forEachChild(x, (c) => (!ts.isFunctionLike(c) && hasCall(c)) || undefined);
 
-  return cards.map(({ fn, name, parent, stmt }) => {
+  return cards.map(({ fn, name, parent, stmt, id }) => {
     const exits: number[] = [];
     const branches: number[] = [];
     // 콜백(.then, .map 등) 안도 이 함수 몫. 따로 잡힌 함수만 건너뜀
@@ -72,6 +74,7 @@ export function skeleton(text: string, file: string): Fn[] {
       name, parent, a: line(stmt), b: line(stmt, true),
       exported: !!ts.getModifiers(stmt as ts.HasModifiers)?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword),
       exits: [...new Set(exits)], branches: [...new Set(branches)],
+      ...(id ? { at: ((p) => [p.line, p.character] as [number, number])(sf.getLineAndCharacterOfPosition(id.getStart(sf))) } : {}),
     };
   });
 }
