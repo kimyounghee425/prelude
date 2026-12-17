@@ -18,7 +18,7 @@ const pending = new Map<string, Promise<View>>(); // 같은 파일을 두 번 �
 let links: unknown; // import 하는 곳·테스트 (늦게 도착)
 let nextDelay: number | undefined; // 직접 눌러서 간 파일은 기다리지 않고 바로 만듦
 
-const cfg = () => vscode.workspace.getConfiguration('codeLayer');
+const cfg = () => vscode.workspace.getConfiguration('scout');
 const providerId = () => (cfg().get<string>('provider') === 'codex' ? 'codex' : 'claude') as ProviderId;
 const modelOf = (id: ProviderId) => cfg().get<string>(`${id}Model`) || PROVIDERS[id].defaultModel;
 const ai = () => ({ id: providerId(), label: PROVIDERS[providerId()].label, model: modelOf(providerId()) });
@@ -37,8 +37,8 @@ export function activate(ctx: vscode.ExtensionContext) {
   });
   ctx.subscriptions.push(
     hl,
-    vscode.window.registerWebviewViewProvider('codeLayer.view', { resolveWebviewView: (v) => resolve(ctx, v) }, { webviewOptions: { retainContextWhenHidden: true } }),
-    vscode.commands.registerCommand('codeLayer.open', () => vscode.commands.executeCommand('codeLayer.view.focus')),
+    vscode.window.registerWebviewViewProvider('scout.view', { resolveWebviewView: (v) => resolve(ctx, v) }, { webviewOptions: { retainContextWhenHidden: true } }),
+    vscode.commands.registerCommand('scout.open', () => vscode.commands.executeCommand('scout.view.focus')),
     // 다른 파일로 가면 패널도 따라감. 탭을 훑고 지나갈 땐 부르지 않게 잠깐 기다림
     vscode.window.onDidChangeActiveTextEditor((e) => {
       if (!panel?.visible || !e || !supported(e.document.fileName)) return;
@@ -46,7 +46,7 @@ export function activate(ctx: vscode.ExtensionContext) {
       nextDelay = undefined;
     }),
     vscode.workspace.onDidSaveTextDocument((d) => { if (panel?.visible && d === doc) show(d); }),
-    vscode.workspace.onDidChangeConfiguration((e) => { if (panel && doc && e.affectsConfiguration('codeLayer')) show(doc); }),
+    vscode.workspace.onDidChangeConfiguration((e) => { if (panel && doc && e.affectsConfiguration('scout')) show(doc); }),
     // 에디터 커서 → 패널의 해당 줄 강조
     vscode.window.onDidChangeTextEditorSelection((e) => {
       if (!panel || e.textEditor.document !== doc) return;

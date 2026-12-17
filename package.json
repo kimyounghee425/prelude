@@ -1,35 +1,91 @@
 {
-  "name": "code-layer",
-  "displayName": "Code Layer",
-  "description": "처음 보는 코드 파일 옆에 한국어 해설을 띄웁니다",
-  "version": "0.0.1",
-  "private": true,
-  "engines": { "vscode": "^1.90.0" },
+  "name": "scout-code-explainer",
+  "displayName": "Scout - Code Explainer",
+  "description": "처음 보는 코드 파일 옆에 함수별 한국어 해설을 띄웁니다. 로컬 Claude Code·Codex CLI 사용",
+  "version": "0.1.0",
+  "publisher": "yongheekim",
+  "license": "MIT",
+  "icon": "media/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kimyounghee425/scout.git"
+  },
+  "bugs": {
+    "url": "https://github.com/kimyounghee425/scout/issues"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "explain",
+    "code explanation",
+    "onboarding",
+    "claude",
+    "codex",
+    "한국어"
+  ],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
   "main": "./out/extension.js",
   "activationEvents": [],
   "contributes": {
     "commands": [
-      { "command": "codeLayer.open", "title": "이 파일 해설 열기", "category": "Code Layer" }
+      {
+        "command": "scout.open",
+        "title": "이 파일 해설 열기",
+        "category": "Scout"
+      }
     ],
     "viewsContainers": {
-      "secondarySidebar": [{ "id": "codeLayer", "title": "Code Layer", "icon": "media/icon.svg" }]
+      "secondarySidebar": [
+        {
+          "id": "scout",
+          "title": "Scout",
+          "icon": "media/icon.svg"
+        }
+      ]
     },
     "views": {
-      "codeLayer": [{ "type": "webview", "id": "codeLayer.view", "name": "해설" }]
+      "scout": [
+        {
+          "type": "webview",
+          "id": "scout.view",
+          "name": "해설"
+        }
+      ]
     },
     "configuration": {
-      "title": "Code Layer",
+      "title": "Scout",
       "properties": {
-        "codeLayer.provider": { "type": "string", "enum": ["claude", "codex"], "default": "claude", "description": "해설을 쓸 AI. 로컬에 로그인된 CLI를 씁니다" },
-        "codeLayer.claudeModel": { "type": "string", "default": "sonnet", "description": "Claude Code 모델 (sonnet, opus 등)" },
-        "codeLayer.codexModel": { "type": "string", "default": "gpt-6-luna", "description": "Codex 모델" }
+        "scout.provider": {
+          "type": "string",
+          "enum": [
+            "claude",
+            "codex"
+          ],
+          "default": "claude",
+          "description": "해설을 쓸 AI. 로컬에 로그인된 CLI를 씁니다"
+        },
+        "scout.claudeModel": {
+          "type": "string",
+          "default": "sonnet",
+          "description": "Claude Code 모델 (sonnet, opus 등)"
+        },
+        "scout.codexModel": {
+          "type": "string",
+          "default": "gpt-6-luna",
+          "description": "Codex 모델"
+        }
       }
     }
   },
   "scripts": {
-    "build": "tsc -p .",
+    "build": "rm -rf out && tsc -p .",
     "watch": "tsc -p . -w",
-    "skeleton": "node out/cli.js"
+    "skeleton": "node out/cli.js",
+    "vscode:prepublish": "npm run build"
   },
   "dependencies": {
     "typescript": "5.9.3"
