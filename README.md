@@ -1,4 +1,4 @@
-# Scout - Code Explainer
+# Prelude
 
 처음 보는 코드 파일을 열면, 옆 사이드바에 **이 파일이 무엇을 하는지** 짧은 한국어 해설을 띄웁니다.
 
@@ -23,16 +23,16 @@
 ## 쓰는 법
 
 1. JS/TS 파일을 엽니다.
-2. 오른쪽 보조 사이드바에서 **Scout**를 엽니다. (명령 팔레트: `Scout: 이 파일 해설 열기`)
+2. 오른쪽 보조 사이드바에서 **Prelude**를 엽니다. (명령 팔레트: `Prelude: 이 파일 해설 열기`)
 3. 처음 여는 파일은 해설을 만드는 데 10~30초쯤 걸립니다. 그동안 함수 뼈대가 먼저 보입니다. 한 번 만든 해설은 저장해 두고, 파일 내용이 바뀌면 새로 만듭니다.
 
 ## 설정
 
 | 설정 | 기본값 | 설명 |
 | --- | --- | --- |
-| `scout.provider` | `claude` | 해설을 쓸 AI (`claude` 또는 `codex`) |
-| `scout.claudeModel` | `sonnet` | Claude Code 모델 |
-| `scout.codexModel` | `gpt-6-luna` | Codex 모델 |
+| `prelude.provider` | `claude` | 해설을 쓸 AI (`claude` 또는 `codex`) |
+| `prelude.claudeModel` | `sonnet` | Claude Code 모델 |
+| `prelude.codexModel` | `gpt-6-luna` | Codex 모델 |
 
 ## 알아 둘 점
 

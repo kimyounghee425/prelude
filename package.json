@@ -1,6 +1,6 @@
 {
-  "name": "scout-code-explainer",
-  "displayName": "Scout - Code Explainer",
+  "name": "prelude",
+  "displayName": "Prelude",
   "description": "처음 보는 코드 파일 옆에 함수별 한국어 해설을 띄웁니다. 로컬 Claude Code·Codex CLI 사용",
   "version": "0.1.0",
   "publisher": "yongheekim",
@@ -33,33 +33,33 @@
   "contributes": {
     "commands": [
       {
-        "command": "scout.open",
+        "command": "prelude.open",
         "title": "이 파일 해설 열기",
-        "category": "Scout"
+        "category": "Prelude"
       }
     ],
     "viewsContainers": {
       "secondarySidebar": [
         {
-          "id": "scout",
-          "title": "Scout",
+          "id": "prelude",
+          "title": "Prelude",
           "icon": "media/icon.svg"
         }
       ]
     },
     "views": {
-      "scout": [
+      "prelude": [
         {
           "type": "webview",
-          "id": "scout.view",
+          "id": "prelude.view",
           "name": "해설"
         }
       ]
     },
     "configuration": {
-      "title": "Scout",
+      "title": "Prelude",
       "properties": {
-        "scout.provider": {
+        "prelude.provider": {
           "type": "string",
           "enum": [
             "claude",
@@ -68,12 +68,12 @@
           "default": "claude",
           "description": "해설을 쓸 AI. 로컬에 로그인된 CLI를 씁니다"
         },
-        "scout.claudeModel": {
+        "prelude.claudeModel": {
           "type": "string",
           "default": "sonnet",
           "description": "Claude Code 모델 (sonnet, opus 등)"
         },
-        "scout.codexModel": {
+        "prelude.codexModel": {
           "type": "string",
           "default": "gpt-6-luna",
           "description": "Codex 모델"
