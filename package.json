@@ -2,7 +2,7 @@
   "name": "prelude",
   "displayName": "Prelude",
   "description": "처음 보는 코드 파일 옆에 함수별 한국어 해설을 띄웁니다. 로컬 Claude Code·Codex CLI 사용",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "yongheekim",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -35,7 +35,11 @@
       {
         "command": "prelude.open",
         "title": "이 파일 해설 열기",
-        "category": "Prelude"
+        "category": "Prelude",
+        "icon": {
+          "light": "media/icon-light.svg",
+          "dark": "media/icon-dark.svg"
+        }
       }
     ],
     "viewsContainers": {
@@ -79,6 +83,15 @@
           "description": "Codex 모델"
         }
       }
+    },
+    "menus": {
+      "editor/title": [
+        {
+          "command": "prelude.open",
+          "group": "navigation",
+          "when": "resourceExtname =~ /^\\.(tsx?|jsx?|mjs|cjs)$/"
+        }
+      ]
     }
   },
   "scripts": {
