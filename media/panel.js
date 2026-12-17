@@ -5,10 +5,51 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 let S = null;
 
 window.addEventListener('message', ({ data: m }) => {
-  if (m.type === 'render') { S = m; render(); }
+  if (m.type === 'render') {
+    S = m;
+    render();
+    if (m.failed && !barOpen) toggleBar(); // 실패하면 연결 상태를 바로 펼침
+    else renderBar();
+  }
+  if (m.type === 'providers') { pv = m; renderBar(); }
   if (m.type === 'cursor') mark(m.line);
 });
 vscode.postMessage({ type: 'ready' });
+
+// 연결 막대: 평소엔 "Claude Code · sonnet" 한 줄, 누르면 AI별 상태와 로그인
+const bar = document.getElementById('bar');
+let barOpen = false;
+let pv = null;
+const ST = { ok: '로그인됨', login: '로그인 필요', missing: '설치 안 됨' };
+
+function toggleBar() {
+  barOpen = !barOpen;
+  if (barOpen) { pv = null; vscode.postMessage({ type: 'providers' }); }
+  renderBar();
+}
+
+function renderBar() {
+  if (!S?.ai) return;
+  let h = `<button class="ai" data-act="toggle">${esc(S.ai.label)} · ${esc(S.ai.model)} <span class="caret">${barOpen ? '▴' : '▾'}</span></button>`;
+  if (barOpen) {
+    h += !pv ? '<p class="pv-wait">연결 확인 중…</p>' : `<ul class="pv">${pv.items.map((p) => {
+      const cur = p.id === pv.current;
+      const act = p.status === 'login' ? `<button class="btn" data-act="login" data-id="${p.id}">로그인</button>`
+        : p.status === 'missing' ? `<button class="btn" data-act="install" data-id="${p.id}">설치 안내</button>`
+        : cur ? '<span class="tag">사용 중</span>' : `<button class="btn" data-act="use" data-id="${p.id}">사용</button>`;
+      return `<li class="${cur ? 'cur' : ''}"><span class="dot ${p.status}"></span><b>${esc(p.label)}</b><span class="m">${esc(p.model)}</span><span class="st">${ST[p.status]}</span>${act}</li>`;
+    }).join('')}</ul>`;
+  }
+  bar.innerHTML = h;
+}
+
+bar.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  if (b.dataset.act === 'toggle') return toggleBar();
+  vscode.postMessage({ type: b.dataset.act, id: b.dataset.id });
+  if (b.dataset.act === 'use') { barOpen = false; renderBar(); }
+});
 
 function render() {
   const { fns, view: V, lines, file } = S;

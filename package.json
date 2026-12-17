@@ -14,8 +14,9 @@
     "configuration": {
       "title": "Code Layer",
       "properties": {
-        "codeLayer.model": { "type": "string", "default": "sonnet", "description": "해설을 쓸 Claude 모델 (sonnet, opus 등)" },
-        "codeLayer.claudePath": { "type": "string", "default": "", "description": "claude 명령 경로. 비우면 로그인 셸에서 찾습니다" }
+        "codeLayer.provider": { "type": "string", "enum": ["claude", "codex"], "default": "claude", "description": "해설을 쓸 AI. 로컬에 로그인된 CLI를 씁니다" },
+        "codeLayer.claudeModel": { "type": "string", "default": "sonnet", "description": "Claude Code 모델 (sonnet, opus 등)" },
+        "codeLayer.codexModel": { "type": "string", "default": "gpt-6-luna", "description": "Codex 모델" }
       }
     }
   },

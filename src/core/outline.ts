@@ -71,6 +71,7 @@ export function check(o: Raw, fns: Fn[]): string[] {
     }
     for (const c of cs) {
       if (c.a < f.a || c.b > f.b || c.a > c.b) errs.push(`${f.name}: case "${c.when}"의 줄 ${c.a}-${c.b}가 함수 범위 ${f.a}-${f.b} 밖`);
+      if (!c.then && !c.to && !c.result) errs.push(`${f.name}: case "${c.when}"의 하는 일(then, to, result)이 모두 비어 있음`);
       if (c.to && !fns.some((x) => x.name === c.to)) errs.push(`${f.name}: case "${c.when}"의 to "${c.to}"는 이 파일에 없는 함수`);
     }
   }

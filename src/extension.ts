@@ -1,10 +1,9 @@
-import { execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as vscode from 'vscode';
-import { claude } from './core/claude';
 import { explain, PROMPT_VERSION, type View } from './core/outline';
+import { findBin, PROVIDERS, type ProviderId } from './core/providers';
 import { skeleton, supported } from './core/skeleton';
 
 let panel: vscode.WebviewPanel | undefined;
@@ -14,6 +13,11 @@ let hl: vscode.TextEditorDecorationType;
 let cacheDir = '';
 let timer: NodeJS.Timeout | undefined;
 const pending = new Map<string, Promise<View>>(); // 같은 파일을 두 번 부르지 않게
+
+const cfg = () => vscode.workspace.getConfiguration('codeLayer');
+const providerId = () => (cfg().get<string>('provider') === 'codex' ? 'codex' : 'claude') as ProviderId;
+const modelOf = (id: ProviderId) => cfg().get<string>(`${id}Model`) || PROVIDERS[id].defaultModel;
+const ai = () => ({ id: providerId(), label: PROVIDERS[providerId()].label, model: modelOf(providerId()) });
 
 export function activate(ctx: vscode.ExtensionContext) {
   cacheDir = path.join(ctx.globalStorageUri.fsPath, 'cache');
@@ -33,6 +37,7 @@ export function activate(ctx: vscode.ExtensionContext) {
     // 다른 파일로 가면 패널도 따라감. 탭을 훑고 지나갈 땐 부르지 않게 잠깐 기다림
     vscode.window.onDidChangeActiveTextEditor((e) => { if (panel && e && supported(e.document.fileName)) show(e.document, 1500); }),
     vscode.workspace.onDidSaveTextDocument((d) => { if (panel && d === doc) show(d); }),
+    vscode.workspace.onDidChangeConfiguration((e) => { if (panel && doc && e.affectsConfiguration('codeLayer')) show(doc); }),
     // 에디터 커서 → 패널의 해당 줄 강조
     vscode.window.onDidChangeTextEditorSelection((e) => {
       if (!panel || e.textEditor.document !== doc) return;
@@ -60,8 +65,11 @@ function open(ctx: vscode.ExtensionContext) {
   show(ed.document);
 }
 
-const model = () => vscode.workspace.getConfiguration('codeLayer').get<string>('model') || 'sonnet';
-const keyOf = (text: string) => crypto.createHash('sha256').update(`${PROMPT_VERSION}\0${model()}\0${text}`).digest('hex');
+// 캐시 키: 파일 내용 + 프롬프트 버전 + 어느 AI·모델로 만들었는지
+const keyOf = (text: string) => {
+  const a = ai();
+  return crypto.createHash('sha256').update(`${PROMPT_VERSION}\0${a.id}\0${a.model}\0${text}`).digest('hex');
+};
 const cacheFile = (key: string) => path.join(cacheDir, `${key}.json`);
 
 function show(d: vscode.TextDocument, delay = 0) {
@@ -76,10 +84,14 @@ function show(d: vscode.TextDocument, delay = 0) {
 }
 
 async function generate(d: vscode.TextDocument, text: string, key: string) {
+  const { id, model, label } = ai();
   try {
     let p = pending.get(key);
     if (!p) {
-      p = run(d, text).finally(() => pending.delete(key));
+      p = findBin(id)
+        .then((bin) => explain(vscode.workspace.asRelativePath(d.uri), text, skeleton(text, d.fileName), PROVIDERS[id].ask(bin, model)))
+        .then((r) => r.view)
+        .finally(() => pending.delete(key));
       pending.set(key, p);
     }
     const view = await p;
@@ -87,50 +99,57 @@ async function generate(d: vscode.TextDocument, text: string, key: string) {
     fs.writeFileSync(cacheFile(key), JSON.stringify(view));
     if (doc === d && d.getText() === text) post(d, text, view, null);
   } catch (e) {
-    const err = e as NodeJS.ErrnoException;
-    const msg = err.code === 'ENOENT'
-      ? 'claude 명령을 찾지 못했습니다. Claude Code를 설치하고 로그인하거나, 설정 codeLayer.claudePath에 경로를 넣으세요.'
-      : `해설을 만들지 못했습니다: ${String(err.message).slice(0, 300)}`;
-    if (doc === d) post(d, text, null, msg);
+    // 실패하면 연결 상태부터 확인해서 할 일을 알려 줌
+    const st = await PROVIDERS[id].status(await findBin(id));
+    const msg = st === 'missing' ? `${label}가 설치돼 있지 않습니다. 위의 연결에서 설치하거나 다른 AI를 고르세요.`
+      : st === 'login' ? `${label} 로그인이 필요합니다. 위의 연결에서 로그인하세요.`
+      : `해설을 만들지 못했습니다: ${String((e as Error).message).slice(0, 300)}`;
+    if (doc === d) post(d, text, null, msg, true);
   }
 }
 
-async function run(d: vscode.TextDocument, text: string) {
-  const ask = claude(model(), await claudeBin());
-  const { view } = await explain(vscode.workspace.asRelativePath(d.uri), text, skeleton(text, d.fileName), ask);
-  return view;
-}
-
-// Dock에서 연 VS Code는 셸 PATH를 못 받을 수 있어 로그인 셸로 claude 위치를 찾음
-let binOnce: Promise<string> | undefined;
-function claudeBin() {
-  const set = vscode.workspace.getConfiguration('codeLayer').get<string>('claudePath');
-  if (set) return Promise.resolve(set);
-  // PATH가 .zshrc에만 있는 경우가 많아 대화형(-i)으로 띄움. 못 찾으면 기본 설치 위치
-  const fallback = path.join(process.env.HOME ?? '', '.local/bin/claude');
-  return (binOnce ??= new Promise((resolve) =>
-    execFile(process.env.SHELL || '/bin/zsh', ['-ilc', 'command -v claude'], { timeout: 5000 }, (_e, out) => {
-      const found = String(out ?? '').trim().split('\n').pop()?.trim();
-      resolve(found?.startsWith('/') ? found : fs.existsSync(fallback) ? fallback : 'claude');
-    })));
-}
-
-function post(d: vscode.TextDocument, text: string, view: View | null, status: string | null) {
+function post(d: vscode.TextDocument, text: string, view: View | null, status: string | null, failed = false) {
   last = {
     type: 'render',
     file: vscode.workspace.asRelativePath(d.uri),
     lines: text.split('\n'),
     fns: skeleton(text, d.fileName),
-    view,
-    status,
+    view, status, failed, ai: ai(),
   };
   if (!panel) return;
   panel.title = `해설 · ${d.uri.path.split('/').pop()}`;
   panel.webview.postMessage(last);
 }
 
-async function onMessage(m: { type: string; a?: number; b?: number }) {
+async function providers() {
+  const items = await Promise.all((Object.keys(PROVIDERS) as ProviderId[]).map(async (id) =>
+    ({ id, label: PROVIDERS[id].label, model: modelOf(id), status: await PROVIDERS[id].status(await findBin(id)) })));
+  panel?.webview.postMessage({ type: 'providers', items, current: providerId() });
+}
+
+const INSTALL: Record<ProviderId, string> = {
+  claude: 'https://docs.anthropic.com/en/docs/claude-code/overview',
+  codex: 'https://github.com/openai/codex',
+};
+
+async function onMessage(m: { type: string; a?: number; b?: number; id?: ProviderId }) {
   if (m.type === 'ready' && last) return panel?.webview.postMessage(last);
+  if (m.type === 'providers') return providers();
+  if (m.type === 'use' && m.id) return cfg().update('provider', m.id, vscode.ConfigurationTarget.Global);
+  if (m.type === 'install' && m.id) return vscode.env.openExternal(vscode.Uri.parse(INSTALL[m.id]));
+  if (m.type === 'login' && m.id) {
+    // 로그인은 각 CLI에 맡김. 터미널이 닫히면(로그인 끝) 상태를 다시 확인
+    const pv = PROVIDERS[m.id];
+    const term = vscode.window.createTerminal({ name: `${pv.label} 로그인`, shellPath: await findBin(m.id), shellArgs: pv.loginArgs });
+    term.show();
+    const sub = vscode.window.onDidCloseTerminal((t) => {
+      if (t !== term) return;
+      sub.dispose();
+      providers();
+      if (doc) show(doc);
+    });
+    return;
+  }
   if (m.type !== 'reveal' || !doc) return;
   // 패널 → 에디터: 그 줄로 이동하고 강조. 포커스는 패널에 둠
   const ed = vscode.window.visibleTextEditors.find((e) => e.document === doc)
@@ -147,7 +166,7 @@ function html(webview: vscode.Webview, media: vscode.Uri) {
 <html lang="ko"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
 <link rel="stylesheet" href="${uri('panel.css')}">
-</head><body><main id="story"><p class="empty">파일을 여는 중…</p></main>
+</head><body><header id="bar"></header><main id="story"><p class="empty">파일을 여는 중…</p></main>
 <script nonce="${nonce}" src="${uri('panel.js')}"></script></body></html>`;
 }
 
